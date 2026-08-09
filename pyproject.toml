@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "royalflushlab"
-version = "0.1.1"
+version = "0.1.2"
 description = "Royal Flush Lab: the deterministic single-machine experimental variant of Royal Flush, a reproducible federated-learning experiment platform for multi-class classification."
 readme = "README.md"
 license = { text = "MIT" }
