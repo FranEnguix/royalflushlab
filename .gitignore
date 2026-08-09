@@ -34,3 +34,9 @@ study/
 # Editors/IDE
 .vscode/
 .idea/
+
+# Kept local only, not published: internal handoff/status logs and the
+# private algorithms specification source.
+/IMPLEMENTATION_REPORT.md
+/IMPLEMENTATION_STATUS.md
+/algorithms.tex
