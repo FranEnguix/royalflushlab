@@ -1,5 +1,8 @@
 # Royal Flush Lab
 
+[![PyPI](https://img.shields.io/pypi/v/royalflushlab.svg)](https://pypi.org/project/royalflushlab/)
+[![Documentation](https://readthedocs.org/projects/royalflushlab/badge/?version=latest)](https://royalflushlab.readthedocs.io/en/latest/)
+
 Royal Flush Lab is the deterministic single-machine experimental variant of
 Royal Flush. It preserves the agent-level semantics of the original Royal
 Flush platform while providing reproducible scheduling, controlled
@@ -20,6 +23,13 @@ uncontrolled concurrency.
 
 Requires Python 3.14. CUDA acceleration depends on your platform's PyTorch
 build; see `docs/installation.rst` for CPU/CUDA-specific guidance.
+
+```bash
+python -m pip install royalflushlab
+```
+
+To work on Royal Flush Lab itself (tests, linting, docs), install from a
+clone in editable mode instead:
 
 ```bash
 python -m pip install -e '.[dev,docs]'

@@ -11,8 +11,21 @@ installing:
 
    python --version   # must report 3.14.x
 
+Install from PyPI
+------------------
+
+.. code-block:: bash
+
+   python -m pip install royalflushlab
+
+This is the recommended way to install Royal Flush Lab as a regular user;
+see https://pypi.org/project/royalflushlab/.
+
 Install from source
 --------------------
+
+To work on Royal Flush Lab itself, clone the repository
+(https://github.com/FranEnguix/royalflushlab) and install in editable mode:
 
 .. code-block:: bash
 
