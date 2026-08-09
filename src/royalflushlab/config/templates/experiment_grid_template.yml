@@ -1,0 +1,220 @@
+# Royal Flush Lab experiment grid
+#
+# The grid is intentionally limited to choices that change an experiment.
+# Runtime logging is automatic: every supported scalar metric is recorded in
+# uncompressed CSV files. Confusion matrices and model parameters are stored at
+# the applicable training-work, algorithm-time, communication-byte,
+# message-count, best-validation, and last-model checkpoints. A physical state
+# shared by several logical checkpoint kinds is stored only once.
+#
+# Expansion rules:
+# - A scalar is one choice. Replace it with a list to sweep that field.
+# - A list is expanded as alternatives.
+# - Mappings keep related values together. This is why dataset and model are
+#   paired in a workload: invalid dataset/model cross-products are not created.
+# - Repeated runs are executed inside one concrete experiment; they are not a
+#   grid dimension.
+# - topology is crossed only with algorithms that require a communication graph.
+# - Expanded experiment files contain only resolved scalar values and mappings.
+# - A quoted arithmetic expression over "num_agents" (+, -, *, // and
+#   parentheses over num_agents and integer literals only) may be used
+#   wherever a plain integer is expected -- e.g. "num_agents * 2" -- and is
+#   resolved once this combination's concrete num_agents is known, so a
+#   value like consensus_iterations scales automatically with agent count
+#   instead of needing one literal per swept num_agents alternative.
+
+schema_version: 1
+
+project:
+  name: thesis_baselines
+  description: "CFL and DFL algorithm comparison."
+
+runtime:
+  device: auto       # auto, cpu, or cuda
+  base_seed: 42
+  runs: 5            # run seeds: 42, 43, 44, 45, 46
+
+grid:
+  # A workload is an atomic, validated dataset/model pair. Add another list
+  # item to compare another pair. Dataset adapters infer input/output sizes.
+  workload:
+    - dataset:
+        name: dry_bean
+        train_split: 0.8
+      model:
+        name: mlp64_32
+        dropout: 0.14675314907715406
+
+    - dataset:
+        name: fashion_mnist
+      model:
+        name: cnn_small
+        dropout: 0.1
+
+  # To sweep heterogeneity, for example, use alpha: [0.1, 0.3, 0.5]. Swept
+  # here across iid and two dirichlet concentrations (lower alpha = more
+  # heterogeneous).
+  data_distribution:
+    - name: iid
+    - name: dirichlet
+      alpha: 0.1
+    - name: dirichlet
+      alpha: 0.5
+
+  # To sweep agent counts, for example, use num_agents: [5, 8, 10].
+  num_agents: 10
+
+  # Shared training configuration keeps the comparison cell explicit.
+  # Any value can be replaced by a list when a sweep is intentional. Rounds
+  # remain internal algorithm coordinates; budgets control termination.
+  training:
+    local_epochs: 1
+    optimizer: adam
+    loss: cross_entropy
+    lr: 0.0035692208674308694
+    weight_decay: 0.0009456456341314355
+    batch_size: 16
+
+  # These are scientific comparison budgets, not logging preferences. Tune
+  # them for the selected workload. The run continues until every applicable
+  # budget has been reached. local and centralized ignore the two communication
+  # budgets because they do not exchange model or control payloads.
+  #
+  # algorithm_time_seconds excludes metric evaluation, confusion-matrix
+  # computation, CSV writes, and model-checkpoint serialization. Actual
+  # end-to-end wall time is still logged separately.
+  budgets:
+    training_examples: 1600000
+    algorithm_time_seconds: 600
+    communication_bytes: 1000000000
+    message_count: 10000
+
+  # This dimension applies only to col, cowl, acol, acowl, sim_sacoal_*,
+  # dis_sacoal_*, sim_sacowal_*, and dis_sacowal_*. Topology-free algorithms
+  # are expanded once without this field.
+  # fixed reuses one generated topology across repeated runs. Use per_run only
+  # when topology variation is intentional. A custom topology is written as:
+  # {source: custom, seed_policy: fixed, path: graphs/custom.gml} (seed_policy
+  # must be fixed for a custom source, since a static file has no generation
+  # randomness to re-seed). The path is validated but the graph is not
+  # copied or embedded in the concrete experiment. small_world requires an
+  # even k, so "2 * (num_agents // 4)" rounds num_agents // 2 down to the
+  # nearest even value instead of using it directly (which is odd whenever
+  # num_agents is not a multiple of 4).
+  topology:
+    source: generated
+    seed_policy: fixed
+    name: small_world
+    k: "2 * (num_agents // 4)"
+    p: 0.2
+    seed: 42
+
+  algorithm:
+    # Reference baselines
+    - local
+    - centralized
+
+    # Centralized federated learning
+    - fedavg
+    - name: fedprox
+      params:
+        mu: 0.19603550717462895
+
+    # Synchronous Consensus-learning. consensus_step_warmup_iterations
+    # uses graph_diameter (the topology's own diameter, resolved once its
+    # concrete graph is known) rather than a num_agents-scaled guess: the
+    # number of consensus rounds needed for a value to propagate across
+    # the whole graph is bounded by its diameter, not by agent count alone.
+    - name: col
+      params:
+        consensus_iterations: "num_agents * 2"
+        consensus_step_warmup_iterations: graph_diameter
+
+    # Synchronous Consensus-weighted learning
+    - name: cowl
+      params:
+        consensus_iterations: "num_agents * 2"
+
+    # Asynchronous Consensus-learning
+    - name: acol
+      params:
+        consensus_iterations: "num_agents * 2"
+        consensus_step_warmup_iterations: "num_agents * 5"
+
+    # Asynchronous Consensus-weighted learning
+    - name: acowl
+      params:
+        consensus_iterations: "num_agents * 2"
+
+    # Asynchronous coalition-based Consensus-learning (Sim- prioritizes the
+    # most compatible neighbors, Dis- the least compatible; same epsilon
+    # consensus + consensus-step warmup as col/acol either way)
+    - name: sim_sacoal_kappa
+      params:
+        consensus_iterations: "num_agents * 2"
+        consensus_step_warmup_iterations: "num_agents * 5"
+        bootstrap_epochs: 1
+        similarity_function: cosine
+        intra_coalition_probability: 0.8
+        kappa: 0.3
+
+    - name: dis_sacoal_kappa
+      params:
+        consensus_iterations: "num_agents * 2"
+        consensus_step_warmup_iterations: "num_agents * 5"
+        bootstrap_epochs: 1
+        similarity_function: cosine
+        intra_coalition_probability: 0.8
+        kappa: 0.3
+
+    - name: sim_sacoal_tau
+      params:
+        consensus_iterations: "num_agents * 2"
+        consensus_step_warmup_iterations: "num_agents * 5"
+        bootstrap_epochs: 1
+        similarity_function: cosine
+        intra_coalition_probability: 0.8
+        tau: 0.7
+
+    - name: dis_sacoal_tau
+      params:
+        consensus_iterations: "num_agents * 2"
+        consensus_step_warmup_iterations: "num_agents * 5"
+        bootstrap_epochs: 1
+        similarity_function: cosine
+        intra_coalition_probability: 0.8
+        tau: 0.7
+
+    # Asynchronous coalition-based Consensus-weighted learning (Sim-/Dis- as
+    # above; MH pairwise weight as cowl/acowl, no consensus-step warmup)
+    - name: sim_sacowal_kappa
+      params:
+        consensus_iterations: "num_agents * 2"
+        bootstrap_epochs: 1
+        similarity_function: cosine
+        intra_coalition_probability: 0.8
+        kappa: 0.3
+
+    - name: dis_sacowal_kappa
+      params:
+        consensus_iterations: "num_agents * 2"
+        bootstrap_epochs: 1
+        similarity_function: cosine
+        intra_coalition_probability: 0.8
+        kappa: 0.3
+
+    - name: sim_sacowal_tau
+      params:
+        consensus_iterations: "num_agents * 2"
+        bootstrap_epochs: 1
+        similarity_function: cosine
+        intra_coalition_probability: 0.8
+        tau: 0.7
+
+    - name: dis_sacowal_tau
+      params:
+        consensus_iterations: "num_agents * 2"
+        bootstrap_epochs: 1
+        similarity_function: cosine
+        intra_coalition_probability: 0.8
+        tau: 0.7

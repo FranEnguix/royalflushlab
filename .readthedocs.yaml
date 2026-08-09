@@ -1,0 +1,21 @@
+version: 2
+
+build:
+  os: ubuntu-24.04
+  tools:
+    python: "3.14"
+  jobs:
+    post_install:
+      # Registers the royalflushlab package's own metadata (so
+      # docs/conf.py's importlib.metadata.version() lookup succeeds)
+      # without installing its heavy runtime dependencies (torch,
+      # torchvision, ...), which the docs never need since no page uses
+      # autodoc against the actual package code.
+      - pip install --no-deps -e .
+      - pip install -r docs/requirements.txt
+
+sphinx:
+  configuration: docs/conf.py
+  fail_on_warning: true
+
+formats: []

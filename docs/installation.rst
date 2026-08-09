@@ -1,0 +1,63 @@
+Installation
+============
+
+Requirements
+------------
+
+Royal Flush Lab requires **Python 3.14**. Verify your interpreter before
+installing:
+
+.. code-block:: bash
+
+   python --version   # must report 3.14.x
+
+Install from source
+--------------------
+
+.. code-block:: bash
+
+   python -m pip install -e '.[dev,docs]'
+
+This installs the ``royalflushlab`` package in editable mode together with
+the development tools (``pytest``, ``ruff``, ``mypy``, ``build``,
+``twine``) and documentation tools (``sphinx``, ``sphinx_rtd_theme``).
+
+Both console scripts, ``royalflushlab`` and ``rfl`` (an alias), become
+available on your ``PATH`` after installation.
+
+CPU vs. CUDA PyTorch
+---------------------
+
+Royal Flush Lab depends on ``torch`` and ``torchvision``. A plain
+``pip install torch torchvision`` installs a **CPU-only** build on most
+platforms; it does **not** automatically enable CUDA acceleration.
+
+To use an NVIDIA GPU, install the CUDA-enabled build matching your driver's
+CUDA version *before* installing Royal Flush Lab, following the selector at
+https://pytorch.org/get-started/locally/. For example, for CUDA 12.x:
+
+.. code-block:: bash
+
+   python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+
+Then install Royal Flush Lab as above; it will reuse the already-installed
+``torch``/``torchvision`` rather than replacing them, as long as the
+version constraints in ``pyproject.toml`` are satisfied.
+
+Verify CUDA is visible to PyTorch:
+
+.. code-block:: bash
+
+   python -c "import torch; print(torch.cuda.is_available())"
+
+The ``runtime.device`` field in an experiment grid accepts ``auto``
+(CUDA if available, else CPU), ``cpu``, or ``cuda``.
+
+Verifying the installation
+---------------------------
+
+.. code-block:: bash
+
+   royalflushlab --version
+   royalflushlab --help
+   rfl --help

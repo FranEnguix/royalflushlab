@@ -1,0 +1,56 @@
+"""Model construction: registry dispatch plus deterministic initialization."""
+
+from __future__ import annotations
+
+from math import prod
+
+import torch
+from torch import nn
+
+from royalflushlab.config.schemas.workload import ModelConfig
+from royalflushlab.models.cnn import SmallCNN
+from royalflushlab.models.mlp import MLP
+from royalflushlab.models.mobilenet import build_mobilenet_v3_small
+from royalflushlab.randomness import model_init_rng
+from royalflushlab.registries.models import get_model_info
+
+
+def _construct(
+    model_config: ModelConfig, *, input_shape: tuple[int, ...], num_classes: int
+) -> nn.Module:
+    info = get_model_info(model_config.name)
+    dropout = model_config.dropout or 0.0
+    if info.family == "mlp":
+        return MLP(
+            input_dim=prod(input_shape),
+            hidden_sizes=info.hidden_sizes,
+            num_classes=num_classes,
+            dropout=dropout,
+        )
+    if info.family == "cnn":
+        return SmallCNN(in_channels=input_shape[0], num_classes=num_classes, dropout=dropout)
+    if info.family == "mobilenet":
+        return build_mobilenet_v3_small(in_channels=input_shape[0], num_classes=num_classes)
+    raise ValueError(
+        f"Unhandled model family '{info.family}'."
+    )  # pragma: no cover - registry-guarded
+
+
+def build_model(
+    model_config: ModelConfig,
+    *,
+    input_shape: tuple[int, ...],
+    num_classes: int,
+    run_seed: int,
+    owner_id: str,
+) -> nn.Module:
+    """Construct a model with parameters deterministically initialized from the run seed.
+
+    Uses ``torch.random.fork_rng`` so construction does not leak RNG state
+    into (or read state left by) any other part of the run.
+    """
+    seed = int(model_init_rng(run_seed, owner_id).integers(0, 2**31 - 1))
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(seed)
+        model = _construct(model_config, input_shape=input_shape, num_classes=num_classes)
+    return model

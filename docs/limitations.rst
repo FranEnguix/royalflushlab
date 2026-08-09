@@ -1,0 +1,112 @@
+Limitations
+==============
+
+These are documented, intentional version-1 scope boundaries, not bugs.
+Publications built on Royal Flush Lab should state the applicable ones
+explicitly.
+
+Communication model
+------------------------
+
+- Reported message counts and byte sizes are **raw application-level
+  payload sizes only**. No TCP/HTTP/serialization/encryption/packet-
+  header overhead is simulated. Real deployed communication cost will be
+  higher.
+- Version 1 does not record which endpoint of an asynchronous pairwise
+  interaction *initiated* the contact, so the exact fraction of
+  initiator partner selections drawn from the intra-coalition set
+  :math:`I_i` versus the out-of-coalition set :math:`O_i` cannot be
+  measured from ``messages.csv`` alone. This would require an explicit
+  ``selection_role``/``selected_set`` field, deferred unless
+  coalition-policy auditing becomes a research objective.
+
+Timing and reproducibility
+--------------------------------
+
+- Deterministic replay covers every RNG-driven decision (partitioning,
+  initialization, scheduling, partner/coalition selection), regardless of
+  whether the run executes on CPU or GPU: which examples an agent trains
+  on, how models are initialized, and which partner/coalition an agent
+  selects are all fixed by the run seed and never depend on the compute
+  device. It does **not** cover physical wall-clock timestamps, which
+  measure the local process and hardware, not a network-latency model,
+  nor does it cover the bit-exact numerical result of GPU tensor
+  operations: Royal Flush Lab does not force CUDA/cuDNN deterministic
+  kernels (no ``torch.use_deterministic_algorithms``,
+  ``cudnn.deterministic``, or ``CUBLAS_WORKSPACE_CONFIG`` pinning), so a
+  ``device: cuda``/``auto`` run's trained weights and metrics can differ
+  in their low-order bits between otherwise-identical runs, or from a
+  ``device: cpu`` run with the same seed.
+- ``algorithm_time_seconds`` is a real, hardware-dependent pausable
+  duration. Two runs with the same seed on different machines (or under
+  different load) can legitimately complete a different number of
+  rounds before crossing a fixed time budget -- this is expected, not a
+  determinism failure, and analysis code (:doc:`analysis`) accounts for
+  it by reporting the actual number of contributing runs ``n`` at every
+  trajectory point rather than assuming full agreement.
+- Resource-metric maxima (``resource_metrics.csv``) are **maximum
+  observed values at sampling boundaries** (run start/end, round/
+  consensus-iteration completion, evaluation), not true continuous
+  peaks, because Royal Flush Lab deliberately does not run a background
+  monitoring thread.
+- Device-wide GPU utilization/memory fields are informational only:
+  other processes on the same device can affect them.
+
+Training-work accounting
+------------------------------
+
+- ``timings.csv``'s cumulative optimizer-step and training-sample
+  counters are **run-wide totals** shared across all agents. Version 1
+  does not store per-agent optimizer-step or sample-presentation
+  trajectories, so a total training budget cannot by itself diagnose
+  unequal work distribution across agents in an asynchronous run.
+
+Confusion matrices
+-----------------------
+
+- ``confusion_matrices.csv`` is a **sparse diagnostic snapshot store**
+  (at most six unique states per model owner for communicating
+  algorithms, four for ``local``/``centralized``), not a trajectory
+  store. Loss is never derivable from a confusion matrix. Per-class
+  trajectories between stored snapshots are not claimed.
+- Validation-split confusion matrices and raw predictions are not
+  written in version 1.
+
+Statistics
+--------------
+
+- ``analyze`` reports descriptive statistics (mean, SD, median,
+  percentile-bootstrap CI, paired differences) but performs **no
+  automatic null-hypothesis testing or multiple-comparison correction**.
+  That is deferred to a later statistical-analysis extension.
+- The bootstrap CI is computed over run-level values only (never agents
+  or checkpoints), so its precision is bounded by the number of run
+  seeds actually configured -- very small seed counts (as in a smoke
+  study) will produce wide, low-informativeness intervals by
+  construction, not a bug in the bootstrap implementation.
+
+Execution model
+--------------------
+
+- There is no real networking, threading, or uncontrolled concurrency:
+  asynchronous algorithms are simulated by a single-process deterministic
+  discrete-event scheduler (:doc:`determinism`), not by concurrent
+  workers. This is what makes runs replayable, but it also means
+  wall-clock timings do not reflect a genuinely distributed deployment's
+  network conditions.
+- Topology in version 1 is static per run (no dynamic agent
+  join/leave/failure model beyond the recorded change events that a
+  custom topology source could in principle encode).
+
+Comparability constraints
+-------------------------------
+
+- Time, energy, carbon, CPU, RAM, and GPU comparisons are valid only
+  across runs sharing the same machine class, device policy, package
+  environment, resource-monitoring policy, and carbon-tracking
+  configuration.
+- A confusion-matrix-based metric must never be recomputed as a
+  replacement for the authoritative ``agent_metrics.csv``/
+  ``global_metrics.csv`` scalar values -- pooling agent confusion
+  matrices before computing a metric generally yields a different
+  (and incorrect) number than aggregating the per-agent scalar values.
