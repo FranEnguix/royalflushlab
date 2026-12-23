@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
@@ -29,18 +28,6 @@ from tests.unit.analysis._helpers import build_experiment
 from tests.unit.analysis.test_plots import _summary, _write_resource_metrics
 
 ALL_ALGORITHMS = sorted({*ALGORITHM_FAMILIES["baselines_all"], *ALGORITHM_FAMILIES["col_vs_cowl"]})
-
-
-@pytest.fixture
-def figures() -> Iterator[list[go.Figure]]:
-    captured: list[go.Figure] = []
-
-    def fake_write_image(self: go.Figure, path: str) -> None:
-        captured.append(self)
-        Path(path).write_bytes(b"")
-
-    with patch("plotly.graph_objects.Figure.write_image", fake_write_image):
-        yield captured
 
 
 def _record(run_dir: Path) -> ExperimentRecord:
@@ -130,6 +117,8 @@ def test_trajectory_plots_give_every_algorithm_its_own_color(
     _assert_one_color_per_algorithm(figures[0], "line")
     band_colors = {t.fillcolor for t in figures[0].data if t.fill == "toself"}
     assert len(band_colors) == 16
+    # A gap between legend groups pushes the last algorithms out of the image.
+    assert figures[0].layout.legend.tracegroupgap == 0
 
 
 def test_summary_plots_give_every_algorithm_its_own_color(

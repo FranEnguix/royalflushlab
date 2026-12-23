@@ -30,6 +30,8 @@ from royalflushlab.topology.naming import subscript_label_for_owner
 def _write_figure(figure: go.Figure, output_path: Path) -> None:
     """Writes the static PNG (used everywhere else, e.g. the manifest) and an
     interactive HTML alongside it, at the same path with a ``.html`` suffix."""
+    # Plotly's default gap between legend groups cuts off long legends.
+    figure.update_layout(legend={"tracegroupgap": 0})
     output_path.parent.mkdir(parents=True, exist_ok=True)
     figure.write_image(str(output_path))
     figure.write_html(str(output_path.with_suffix(".html")), include_plotlyjs="cdn")
