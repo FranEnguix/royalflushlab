@@ -205,3 +205,13 @@ def test_heterogeneity_sort_key_orders_iid_first_then_descending_alpha() -> None
 def test_distribution_display_name() -> None:
     assert distribution_display_name("iid") == "IID"
     assert distribution_display_name("dirichlet_0.1") == "Dirichlet (α=0.1)"  # noqa: RUF001
+
+
+def test_initial_weights_separate_cells_and_only_exceptions_are_named() -> None:
+    shared = _record("exp-a", "local")
+    training = {**shared.experiment.training.to_dict(), "initial_weights": "per_agent"}
+    per_agent = _record("exp-b", "local", training=training)
+    assert len(group_by_cell([shared, per_agent])) == 2
+    assert "init" not in cell_label([shared])
+    assert cell_label([per_agent]).endswith("__per_agent_init")
+    assert study_label([per_agent]).endswith("__per_agent_init")

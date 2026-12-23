@@ -142,29 +142,27 @@ def test_model_init_is_identical_across_different_algorithms_for_the_same_seed()
     # had a chance to run yet) across every non-centralized algorithm at the
     # same run_seed -- every one of them must start from bit-identical
     # weights.
-    # Per-agent algorithms all key their models by agent id ("a1", ...);
-    # fedavg/fedprox instead maintain one shared model keyed "server" -- each
-    # group is compared against its own shared owner_id. SACoaL/SACowaL are
-    # deliberately excluded from this cross-algorithm comparison: those
-    # families give every one of their own agents the *same* shared initial
-    # model (a fixed "shared_init" owner id, not the real agent id) so that
-    # coalition formation compares agents' trained parameters rather than
-    # incidental initialization differences -- see
-    # test_sacoal_and_sacowal_variants_start_every_agent_from_the_same_model
-    # below for that invariant.
-    per_agent_algorithms = ["local", "col", "cowl", "acol", "acowl"]
-    server_algorithms = ["fedavg", "fedprox"]
-
-    for owner_id, names in (("a1", per_agent_algorithms), ("server", server_algorithms)):
-        initial_params = {
-            name: torch.nn.utils.parameters_to_vector(
-                _build(name).agent_models()[owner_id].parameters()
-            ).tolist()
-            for name in names
-        }
-        reference = initial_params[names[0]]
-        for name in names[1:]:
-            assert initial_params[name] == pytest.approx(reference, abs=0.0), name
+    names = [
+        "local",
+        "col",
+        "cowl",
+        "acol",
+        "acowl",
+        "fedavg",
+        "fedprox",
+        "sim_sacoal_kappa",
+        "dis_sacoal_kappa",
+        "sim_sacowal_kappa",
+        "dis_sacowal_kappa",
+    ]
+    starts = {
+        (name, owner_id): torch.nn.utils.parameters_to_vector(model.parameters())
+        for name in names
+        for owner_id, model in _build(name).agent_models().items()
+    }
+    reference = starts["local", AGENT_IDS[0]]
+    for key, start in starts.items():
+        assert torch.equal(start, reference), key
 
 
 @pytest.mark.parametrize(

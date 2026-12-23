@@ -22,6 +22,8 @@ import json
 from collections import defaultdict
 
 from royalflushlab.analysis.scan import ExperimentRecord
+from royalflushlab.config.schemas.experiment import ConcreteExperiment
+from royalflushlab.config.schemas.training import SHARED_INITIAL_WEIGHTS
 
 
 class ComparisonCellError(ValueError):
@@ -39,6 +41,12 @@ def cell_key(record: ExperimentRecord) -> str:
         "budgets": experiment.budgets.to_dict(),
     }
     return json.dumps(payload, sort_keys=True)
+
+
+def _initial_weights_label(experiment: ConcreteExperiment) -> list[str]:
+    """Names only the exceptions, so default studies keep short filenames."""
+    initial_weights = experiment.training.initial_weights
+    return [] if initial_weights == SHARED_INITIAL_WEIGHTS else [f"{initial_weights}_init"]
 
 
 def _distribution_label(record: ExperimentRecord) -> str:
@@ -95,6 +103,7 @@ def study_label(records: list[ExperimentRecord]) -> str:
             experiment.workload.dataset.name,
             experiment.workload.model.name,
             f"n{experiment.num_agents:03d}",
+            *_initial_weights_label(experiment),
         ]
     )
 
@@ -156,5 +165,6 @@ def cell_label(records: list[ExperimentRecord]) -> str:
             experiment.workload.model.name,
             _distribution_label(records[0]),
             f"n{experiment.num_agents:03d}",
+            *_initial_weights_label(experiment),
         ]
     )

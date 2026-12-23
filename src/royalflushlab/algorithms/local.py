@@ -8,7 +8,7 @@ from torch import nn
 from royalflushlab.algorithms.base import ActionResult
 from royalflushlab.config.schemas.training import TrainingConfig
 from royalflushlab.config.schemas.workload import ModelConfig
-from royalflushlab.models.build import build_model
+from royalflushlab.models.build import build_agent_models
 from royalflushlab.training.local_train import train_local
 
 
@@ -33,16 +33,14 @@ class LocalAlgorithm:
         self.training_config = training_config
         self.run_seed = run_seed
         self.device = device
-        self.models: dict[str, nn.Module] = {
-            agent_id: build_model(
-                model_config,
-                input_shape=input_shape,
-                num_classes=num_classes,
-                run_seed=run_seed,
-                owner_id=agent_id,
-            )
-            for agent_id in self.agent_ids
-        }
+        self.models: dict[str, nn.Module] = build_agent_models(
+            model_config,
+            agent_ids=self.agent_ids,
+            input_shape=input_shape,
+            num_classes=num_classes,
+            run_seed=run_seed,
+            initial_weights=training_config.initial_weights,
+        )
         self._round = 0
         self._call_index: dict[str, int] = dict.fromkeys(self.agent_ids, 0)
 

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
+import torch
+
 from royalflushlab.algorithms.local import LocalAlgorithm
 
 
@@ -24,18 +26,15 @@ def test_local_round_trains_every_agent_once(local_kwargs: dict[str, Any]) -> No
 
 
 def test_local_agent_models_are_independent(local_kwargs: dict[str, Any]) -> None:
-    algo = LocalAlgorithm(**local_kwargs)
-    models = algo.agent_models()
-    assert set(models) == set(local_kwargs["agent_ids"])
-    params = {agent_id: [p.clone() for p in m.parameters()] for agent_id, m in models.items()}
-    agent_ids = list(models)
-    # Different agents get independently initialized models.
-    assert any(
-        not all(
-            (p1 == p2).all() for p1, p2 in zip(params[agent_ids[0]], params[other], strict=True)
-        )
-        for other in agent_ids[1:]
-    )
+    algorithm = LocalAlgorithm(**local_kwargs)
+    algorithm.run_next_action()
+    # The agents share starting weights, so only their own data and training
+    # can make them differ; a shared model object would stay identical.
+    vectors = [
+        torch.nn.utils.parameters_to_vector(m.parameters())
+        for m in algorithm.agent_models().values()
+    ]
+    assert all(not torch.equal(vectors[0], other) for other in vectors[1:])
 
 
 def test_local_rounds_advance_monotonically(local_kwargs: dict[str, Any]) -> None:

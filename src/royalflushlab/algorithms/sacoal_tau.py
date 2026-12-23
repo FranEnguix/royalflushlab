@@ -6,8 +6,6 @@ Dis-SACoaL-tau").
 
 from __future__ import annotations
 
-import copy
-
 import networkx as nx
 import torch
 from torch import nn
@@ -24,7 +22,7 @@ from royalflushlab.algorithms.consensus_step import initial_epsilon, pairwise_ep
 from royalflushlab.algorithms.param_ops import clone_state_dict, convex_combine, flatten_state_dict
 from royalflushlab.config.schemas.training import TrainingConfig
 from royalflushlab.config.schemas.workload import ModelConfig
-from royalflushlab.models.build import build_model
+from royalflushlab.models.build import build_agent_models
 from royalflushlab.models.sizing import model_size_bytes
 from royalflushlab.randomness import coalition_selection_rng, partner_selection_rng, scheduler_rng
 from royalflushlab.scheduler.discrete_event import DiscreteEventScheduler
@@ -81,22 +79,14 @@ class SacoalTauAlgorithm:
         self.eta = eta
         self.tau = tau
 
-        # SACoaL forms coalitions by comparing agents' raw parameters, so every
-        # agent must start from the same weights -- otherwise a coalition
-        # decision reflects who received similar random initializations
-        # rather than who is semantically compatible. One shared model is
-        # built and deep-copied per agent instead of giving each agent its
-        # own `owner_id`-derived (and therefore different) initialization.
-        shared_model = build_model(
+        self.models: dict[str, nn.Module] = build_agent_models(
             model_config,
+            agent_ids=self.agent_ids,
             input_shape=input_shape,
             num_classes=num_classes,
             run_seed=run_seed,
-            owner_id="shared_init",
+            initial_weights=training_config.initial_weights,
         )
-        self.models: dict[str, nn.Module] = {
-            agent_id: copy.deepcopy(shared_model) for agent_id in self.agent_ids
-        }
         self.degrees = {agent_id: graph.degree[agent_id] for agent_id in self.agent_ids}
         self.epsilons = {
             agent_id: initial_epsilon(self.degrees[agent_id]) for agent_id in self.agent_ids

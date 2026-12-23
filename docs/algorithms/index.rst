@@ -54,6 +54,15 @@ coalition-biased sampling, compatibility-cache refresh semantics, and
 mixing-mechanism (epsilon or MH) pairwise update as their Sim/Dis
 counterpart -- orientation is the only thing that differs.
 
+Starting weights
+--------------------
+
+For a given run seed, every algorithm starts from the same weights, so they
+differ only in how they train and communicate. ``initial_weights: per_agent``
+in the ``training`` section changes this for all algorithms with one model
+per agent, including the coalition algorithms, whose first compatibility
+scores then also reflect the starting weights.
+
 Shared interface
 --------------------
 

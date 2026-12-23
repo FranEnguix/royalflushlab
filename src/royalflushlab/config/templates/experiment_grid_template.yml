@@ -80,6 +80,10 @@ grid:
     lr: 0.0035692208674308694
     weight_decay: 0.0009456456341314355
     batch_size: 16
+    # shared: every agent of every algorithm starts from the same weights for
+    # a given run seed. per_agent: each agent starts from its own weights,
+    # which makes averaging their models much less effective.
+    initial_weights: shared
 
   # These are scientific comparison budgets, not logging preferences. Tune
   # them for the selected workload. The run continues until every applicable

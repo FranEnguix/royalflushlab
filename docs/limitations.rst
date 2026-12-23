@@ -124,6 +124,12 @@ Execution model
 Comparability constraints
 -------------------------------
 
+- Results recorded before ``initial_weights`` existed are not comparable with
+  newer ones: only the coalition algorithms gave every agent the same starting
+  weights, which put the other decentralized algorithms at a disadvantage.
+  ``analyze`` keeps them in a separate comparison cell, named
+  ``unrecorded_init``.
+
 - Time, energy, carbon, CPU, RAM, and GPU comparisons are valid only
   across runs sharing the same machine class, device policy, package
   environment, resource-monitoring policy, and carbon-tracking

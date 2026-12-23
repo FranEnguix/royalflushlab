@@ -32,7 +32,8 @@ Substream                                 Used for
 ``global_split``                          The one-time stratified global split for
                                            datasets without a built-in train/test split
                                            (Dry Bean).
-``model_init``                            Per-owner model parameter initialization.
+``model_init``                            Model parameter initialization, shared by all
+                                           agents unless ``initial_weights: per_agent``.
 ``data_loader``                           Per-owner, per-call mini-batch shuffling and
                                            any operator-level randomness (dropout).
 ``scheduler``                             The discrete-event scheduler's agent-activation

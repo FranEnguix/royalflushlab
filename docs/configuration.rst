@@ -14,7 +14,11 @@ and ``grid``. Everything a study can sweep lives under ``grid``:
 - ``data_distribution``: ``{name: iid}`` or ``{name: dirichlet, alpha: ...}``.
 - ``num_agents``: the agent count.
 - ``training``: shared trainer configuration (``local_epochs``,
-  ``optimizer``, ``loss``, ``lr``, ``weight_decay``, ``batch_size``).
+  ``optimizer``, ``loss``, ``lr``, ``weight_decay``, ``batch_size``), plus
+  the optional ``initial_weights``. ``shared``, the default, starts every
+  agent, server, and centralized model from the same weights for a given run
+  seed. ``per_agent`` gives each agent its own starting weights, which makes
+  averaging their models much less effective.
 - ``budgets``: the four comparison-budget targets (see :doc:`budgets`).
 - ``topology``: crossed only with algorithms that require a communication
   graph (see :doc:`topology`); omitted entirely when every swept algorithm

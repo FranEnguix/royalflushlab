@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from royalflushlab.analysis.scan import scan_project
+from royalflushlab.analysis.scan import UNRECORDED_INITIAL_WEIGHTS, scan_project
 from royalflushlab.config.schemas.evaluation_policy import EvaluationPolicy
 from tests.unit.analysis._helpers import build_experiment, populate_output_tree
 
@@ -94,3 +94,6 @@ def test_scan_loads_a_historical_degenerate_small_world_experiment(tmp_path: Pat
     assert len(records) == 1
     assert records[0].experiment.topology is not None
     assert records[0].experiment.topology.k == 4
+    # It also predates the initial_weights setting, so it must not be mistaken
+    # for a run in which every agent started from the same weights.
+    assert records[0].experiment.training.initial_weights == UNRECORDED_INITIAL_WEIGHTS

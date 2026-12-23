@@ -16,7 +16,7 @@ from royalflushlab.algorithms.mh_weights import mh_edge_weight
 from royalflushlab.algorithms.param_ops import clone_state_dict, convex_combine
 from royalflushlab.config.schemas.training import TrainingConfig
 from royalflushlab.config.schemas.workload import ModelConfig
-from royalflushlab.models.build import build_model
+from royalflushlab.models.build import build_agent_models
 from royalflushlab.models.sizing import model_size_bytes
 from royalflushlab.randomness import partner_selection_rng, scheduler_rng
 from royalflushlab.scheduler.discrete_event import DiscreteEventScheduler
@@ -53,16 +53,14 @@ class AcowlAlgorithm:
         self.device = device
         self.consensus_iterations = consensus_iterations
 
-        self.models: dict[str, nn.Module] = {
-            agent_id: build_model(
-                model_config,
-                input_shape=input_shape,
-                num_classes=num_classes,
-                run_seed=run_seed,
-                owner_id=agent_id,
-            )
-            for agent_id in self.agent_ids
-        }
+        self.models: dict[str, nn.Module] = build_agent_models(
+            model_config,
+            agent_ids=self.agent_ids,
+            input_shape=input_shape,
+            num_classes=num_classes,
+            run_seed=run_seed,
+            initial_weights=training_config.initial_weights,
+        )
         self.degrees = {agent_id: graph.degree[agent_id] for agent_id in self.agent_ids}
         self._model_bytes = model_size_bytes(next(iter(self.models.values())))
         self._scheduler = DiscreteEventScheduler(scheduler_rng(run_seed))

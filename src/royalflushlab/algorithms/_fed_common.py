@@ -17,7 +17,7 @@ from royalflushlab.algorithms.base import ActionResult, Message, model_type_mess
 from royalflushlab.algorithms.param_ops import clone_state_dict, weighted_sum
 from royalflushlab.config.schemas.training import TrainingConfig
 from royalflushlab.config.schemas.workload import ModelConfig
-from royalflushlab.models.build import build_model
+from royalflushlab.models.build import SHARED_INIT_OWNER_ID, build_agent_models, build_model
 from royalflushlab.models.sizing import model_size_bytes
 from royalflushlab.training.local_train import TrainResult
 
@@ -53,18 +53,16 @@ class FedCoordinatorAlgorithm(ABC):
             input_shape=input_shape,
             num_classes=num_classes,
             run_seed=run_seed,
-            owner_id=SERVER_OWNER_ID,
+            owner_id=SHARED_INIT_OWNER_ID,
         )
-        self.agent_models_: dict[str, nn.Module] = {
-            agent_id: build_model(
-                model_config,
-                input_shape=input_shape,
-                num_classes=num_classes,
-                run_seed=run_seed,
-                owner_id=agent_id,
-            )
-            for agent_id in self.agent_ids
-        }
+        self.agent_models_: dict[str, nn.Module] = build_agent_models(
+            model_config,
+            agent_ids=self.agent_ids,
+            input_shape=input_shape,
+            num_classes=num_classes,
+            run_seed=run_seed,
+            initial_weights=training_config.initial_weights,
+        )
         self._model_bytes = model_size_bytes(self.server_model)
         self._round = 0
         self._call_index: dict[str, int] = dict.fromkeys(self.agent_ids, 0)

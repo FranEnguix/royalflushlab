@@ -14,7 +14,11 @@ from royalflushlab.config.schemas._util import (
     require_positive_number,
 )
 
-_ALLOWED = {"local_epochs", "optimizer", "loss", "lr", "weight_decay", "batch_size"}
+_REQUIRED = {"local_epochs", "optimizer", "loss", "lr", "weight_decay", "batch_size"}
+_ALLOWED = _REQUIRED | {"initial_weights"}
+SHARED_INITIAL_WEIGHTS = "shared"
+PER_AGENT_INITIAL_WEIGHTS = "per_agent"
+_INITIAL_WEIGHTS = {SHARED_INITIAL_WEIGHTS, PER_AGENT_INITIAL_WEIGHTS}
 _OPTIMIZERS = {"adam"}
 _LOSSES = {"cross_entropy"}
 
@@ -27,6 +31,7 @@ class TrainingConfig:
     lr: float
     weight_decay: float
     batch_size: int
+    initial_weights: str = SHARED_INITIAL_WEIGHTS
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -36,12 +41,13 @@ class TrainingConfig:
             "lr": self.lr,
             "weight_decay": self.weight_decay,
             "batch_size": self.batch_size,
+            "initial_weights": self.initial_weights,
         }
 
     @classmethod
     def from_dict(cls, raw: Any, *, context: str = "training") -> TrainingConfig:
         mapping = require_mapping(raw, context=context)
-        check_keys(mapping, allowed=_ALLOWED, required=_ALLOWED, context=context)
+        check_keys(mapping, allowed=_ALLOWED, required=_REQUIRED, context=context)
         return cls(
             local_epochs=require_positive_int(
                 mapping["local_epochs"], name="local_epochs", context=context
@@ -56,5 +62,11 @@ class TrainingConfig:
             ),
             batch_size=require_positive_int(
                 mapping["batch_size"], name="batch_size", context=context
+            ),
+            initial_weights=require_choice(
+                mapping.get("initial_weights", SHARED_INITIAL_WEIGHTS),
+                name="initial_weights",
+                context=context,
+                choices=_INITIAL_WEIGHTS,
             ),
         )

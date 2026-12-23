@@ -7,12 +7,16 @@ from formal comparison by construction (unsuccessful runs never reach
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import yaml
 
 from royalflushlab.config.schemas.experiment import ConcreteExperiment
+
+UNRECORDED_INITIAL_WEIGHTS = "unrecorded"
+"""Results from before the setting existed: only the coalition algorithms gave
+every agent the same starting weights, so they must not join newer cells."""
 
 
 @dataclass(frozen=True)
@@ -48,6 +52,9 @@ def scan_project(output_root: Path, project: str) -> list[ExperimentRecord]:
         # if it would now fail the (prospective-only) strict topology check
         # applied by `rfl expand`/`run`/`start` (see `from_dict`'s docstring).
         experiment = ConcreteExperiment.from_dict(raw, strict_topology=False)
+        if "initial_weights" not in raw["training"]:
+            training = replace(experiment.training, initial_weights=UNRECORDED_INITIAL_WEIGHTS)
+            experiment = replace(experiment, training=training)
 
         runs = []
         for run_dir in sorted(experiment_dir.glob("run_seed*")):

@@ -8,7 +8,7 @@ from torch import nn
 from royalflushlab.algorithms.base import ActionResult
 from royalflushlab.config.schemas.training import TrainingConfig
 from royalflushlab.config.schemas.workload import ModelConfig
-from royalflushlab.models.build import build_model
+from royalflushlab.models.build import SHARED_INIT_OWNER_ID, build_model
 from royalflushlab.training.local_train import train_local
 
 CENTRALIZED_OWNER_ID = "centralized"
@@ -38,7 +38,7 @@ class CentralizedAlgorithm:
             input_shape=input_shape,
             num_classes=num_classes,
             run_seed=run_seed,
-            owner_id=CENTRALIZED_OWNER_ID,
+            owner_id=SHARED_INIT_OWNER_ID,
         )
         self._round = 0
         self._call_index = 0

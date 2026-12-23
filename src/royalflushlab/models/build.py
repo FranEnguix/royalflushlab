@@ -7,12 +7,16 @@ from math import prod
 import torch
 from torch import nn
 
+from royalflushlab.config.schemas.training import PER_AGENT_INITIAL_WEIGHTS
 from royalflushlab.config.schemas.workload import ModelConfig
 from royalflushlab.models.cnn import SmallCNN
 from royalflushlab.models.mlp import MLP
 from royalflushlab.models.mobilenet import build_mobilenet_v3_small
 from royalflushlab.randomness import model_init_rng
 from royalflushlab.registries.models import get_model_info
+
+SHARED_INIT_OWNER_ID = "shared_init"
+"""Owner of the starting weights that every algorithm uses for one run seed."""
 
 
 def _construct(
@@ -54,3 +58,31 @@ def build_model(
         torch.manual_seed(seed)
         model = _construct(model_config, input_shape=input_shape, num_classes=num_classes)
     return model
+
+
+def build_agent_models(
+    model_config: ModelConfig,
+    *,
+    agent_ids: list[str],
+    input_shape: tuple[int, ...],
+    num_classes: int,
+    run_seed: int,
+    initial_weights: str,
+) -> dict[str, nn.Module]:
+    """One independent model per agent, all with the same starting weights.
+
+    Averaging models that started from different weights damages them, and the
+    coalition algorithms would compare starting weights instead of what the
+    agents learned. ``initial_weights="per_agent"`` gives each agent its own.
+    """
+    per_agent = initial_weights == PER_AGENT_INITIAL_WEIGHTS
+    return {
+        agent_id: build_model(
+            model_config,
+            input_shape=input_shape,
+            num_classes=num_classes,
+            run_seed=run_seed,
+            owner_id=agent_id if per_agent else SHARED_INIT_OWNER_ID,
+        )
+        for agent_id in agent_ids
+    }
