@@ -64,6 +64,7 @@ def _last_checkpoint_id(manifest: pd.DataFrame, run_dir: Path) -> str:
 class ResourceUsage:
     cpu_time_seconds: float | None
     max_process_rss_bytes: float | None
+    peak_rss_above_start_bytes: float | None
     max_gpu_memory_allocated_bytes: float | None
     max_gpu_memory_reserved_bytes: float | None
     mean_gpu_utilization_percent: float | None
@@ -76,19 +77,29 @@ def resource_usage_up_to(
     at or before ``cutoff_algorithm_elapsed_seconds`` -- the resource cost
     of reaching a specific budget, not the whole run's eventual maximum
     (which can be reached well after this budget, since a run continues
-    until every applicable budget is crossed). CPU time is the total spent on
-    algorithm work, in seconds, where two busy cores count twice; the
+    until every applicable budget is crossed). CPU time is the total spent
+    on algorithm work, in seconds, where two busy cores count twice; the
     percentage itself is not reported because a run that keeps its cores
     busy reads close to 100% whatever it costs. GPU utilization is a mean
-    across the samples; RAM/GPU memory are the observed maximum (the peak is
-    the actual risk of running out of memory).
+    across the samples; RAM and GPU memory are observed maxima.
+    ``peak_rss_above_start_bytes`` is the RAM maximum above the
+    ``run_start`` sample, which leaves out the memory taken by Python, the
+    libraries, and the dataset; it is ``None`` for results recorded before
+    that sample existed.
     """
     resource_metrics = read_csv(run_dir / "common" / "resource_metrics.csv")
     if resource_metrics.empty:
-        return ResourceUsage(None, None, None, None, None)
+        return ResourceUsage(None, None, None, None, None, None)
     scoped = resource_metrics[
         resource_metrics["algorithm_elapsed_seconds"] <= cutoff_algorithm_elapsed_seconds
     ]
+    is_start = scoped["record_type"] == "run_start"
+    starting_rss = scoped.loc[is_start, "process_rss_bytes"]
+    peak_rss_above_start = None
+    if not starting_rss.empty:
+        # The start sample counts toward the peak, so this is never negative.
+        peak_rss_above_start = float(scoped["process_rss_bytes"].max() - starting_rss.iloc[0])
+    scoped = scoped[~is_start]
     cpu_time = None
     max_rss = None
     max_gpu_alloc = None
@@ -112,6 +123,7 @@ def resource_usage_up_to(
     return ResourceUsage(
         cpu_time_seconds=cpu_time,
         max_process_rss_bytes=max_rss,
+        peak_rss_above_start_bytes=peak_rss_above_start,
         max_gpu_memory_allocated_bytes=max_gpu_alloc,
         max_gpu_memory_reserved_bytes=max_gpu_reserved,
         mean_gpu_utilization_percent=mean_gpu_utilization,

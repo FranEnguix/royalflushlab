@@ -13,14 +13,14 @@ from royalflushlab.analysis.scan import RunRecord
 from tests.unit.analysis.test_plot_readability import _record
 
 HEADER = (
-    "algorithm_elapsed_seconds,wall_time_seconds,process_cpu_percent,process_rss_bytes,"
+    "record_type,algorithm_elapsed_seconds,wall_time_seconds,process_cpu_percent,process_rss_bytes,"
     "gpu_memory_allocated_bytes,gpu_memory_reserved_bytes,gpu_device_utilization_percent\n"
 )
 
 
 def _write(run_dir: Path, rows: list[tuple[float, float, float]]) -> Path:
     (run_dir / "common").mkdir(parents=True)
-    lines = [f"{elapsed},{wall},{percent},1000,,,\n" for elapsed, wall, percent in rows]
+    lines = [f"sample,{elapsed},{wall},{percent},1000,,,\n" for elapsed, wall, percent in rows]
     (run_dir / "common" / "resource_metrics.csv").write_text(
         HEADER + "".join(lines), encoding="utf-8"
     )

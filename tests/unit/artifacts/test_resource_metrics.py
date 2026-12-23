@@ -60,7 +60,8 @@ def test_sampling_does_not_consume_the_algorithm_time_budget(tmp_path: Path) -> 
             clocks.append(self)
 
     def spy(process: psutil.Process, *, device: torch.device) -> dict[str, object]:
-        running_during_sample.append(clocks[-1]._segment_start is not None)
+        # The run_start sample comes before the clock exists.
+        running_during_sample.append(bool(clocks) and clocks[-1]._segment_start is not None)
         return sample_resources(process, device=device)
 
     executor = "royalflushlab.artifacts.run_executor"

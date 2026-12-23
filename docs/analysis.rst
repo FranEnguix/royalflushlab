@@ -275,9 +275,11 @@ plot, both built from budget-anchored summaries, plus:
   actually has) via
   ``budget_reached_x_values(..., x_field="algorithm_elapsed_seconds")``.
   One panel shows CPU time spent on algorithm work (seconds, mean ± SD
-  across seeds); the other shows peak RAM (RSS) and peak GPU memory
-  allocated, both in MB (each run's peak, then mean ± SD across seeds) -- the GPU trace is included only when at least one algorithm
-  has a real, non-null value, since a ``device: cpu`` study has every GPU
+  across seeds); the other shows peak RAM above the run's starting
+  level and peak GPU memory allocated, both in MB (each run's peak, then
+  mean ± SD across seeds). The starting level is the ``run_start`` sample;
+  results recorded without it show no RAM bars. The GPU trace is included
+  only when at least one algorithm has a real, non-null value, since a ``device: cpu`` study has every GPU
   field hard-``None`` by construction, and a flat all-zero bar would
   carry no information.
 

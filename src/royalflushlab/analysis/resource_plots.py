@@ -27,7 +27,7 @@ Trace = tuple[str, str, float]
 
 Panel = tuple[str, tuple[Trace, ...]]
 
-RAM_TRACE: Trace = ("Mean peak RAM (MB)", "max_process_rss_bytes", BYTES_PER_MB)
+RAM_TRACE: Trace = ("Mean peak RAM above start (MB)", "peak_rss_above_start_bytes", BYTES_PER_MB)
 GPU_ALLOCATED_TRACE: Trace = (
     "Mean peak GPU memory allocated (MB)",
     "max_gpu_memory_allocated_bytes",
@@ -64,7 +64,8 @@ def plot_resource_usage_up_to_budget(
     is crossed). ``elapsed_cutoff_by_run`` comes from
     :func:`royalflushlab.analysis.trajectories.budget_reached_x_values`, called
     with ``x_field="algorithm_elapsed_seconds"``; a run absent from it never
-    reached this budget and is excluded."""
+    reached this budget and is excluded. RAM is measured above each run's
+    starting level, and is left out for results that did not record it."""
     _plot_usage_panels(
         record_by_algorithm,
         RESOURCE_PANELS,

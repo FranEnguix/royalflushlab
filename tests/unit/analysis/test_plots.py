@@ -521,7 +521,8 @@ def _write_resource_metrics(run_dir: Path, rows: list[tuple[float, float, float]
         "process_cpu_percent,process_rss_bytes,process_vms_bytes,gpu_memory_allocated_bytes,"
         "gpu_memory_reserved_bytes,gpu_device_utilization_percent,gpu_device_memory_used_bytes\n"
     )
-    lines = [header]
+    start = "run,run_start,,instrumentation,,,,,2026-01-01T00:00:00Z,0,0,0,0,0,,,,\n"
+    lines = [header, start]
     for elapsed, rss, gpu in rows:
         lines.append(
             f"run,sample,,global,a1,,,,{2026}-01-01T00:00:00Z,{elapsed},{elapsed},"
@@ -563,7 +564,7 @@ def test_plot_resource_usage_up_to_budget_excludes_samples_beyond_cutoff(tmp_pat
     assert list(cpu_trace.y) == pytest.approx(
         [0.01]
     )  # 1% of 1 s: only the pre-cutoff sample counts
-    rss_trace = next(t for t in figure.data if t.name == "Mean peak RAM (MB)")
+    rss_trace = next(t for t in figure.data if t.name == "Mean peak RAM above start (MB)")
     assert list(rss_trace.y) == [0.001]  # only the pre-cutoff sample counts
     gpu_trace = next(t for t in figure.data if t.name == "Mean peak GPU memory allocated (MB)")
     assert list(gpu_trace.y) == [0.0001]
@@ -584,6 +585,7 @@ def test_plot_resource_usage_up_to_budget_omits_gpu_trace_on_cpu_only_device(
         "consensus_iteration,sampled_at_utc,algorithm_elapsed_seconds,wall_time_seconds,"
         "process_cpu_percent,process_rss_bytes,process_vms_bytes,gpu_memory_allocated_bytes,"
         "gpu_memory_reserved_bytes,gpu_device_utilization_percent,gpu_device_memory_used_bytes\n"
+        "run,run_start,,instrumentation,,,,,2026-01-01T00:00:00Z,0,0,0,400,400,,,,\n"
         "run,sample,,global,a1,,,,2026-01-01T00:00:00Z,1.0,1.0,2.0,1000,1000,,,,\n",
         encoding="utf-8",
     )
@@ -611,7 +613,7 @@ def test_plot_resource_usage_up_to_budget_omits_gpu_trace_on_cpu_only_device(
     assert captured
     figure = captured[0]
     trace_names = {t.name for t in figure.data}
-    assert trace_names == {"Mean CPU time (s)", "Mean peak RAM (MB)"}
+    assert trace_names == {"Mean CPU time (s)", "Mean peak RAM above start (MB)"}
     assert "Mean peak GPU memory allocated (MB)" not in trace_names
 
 

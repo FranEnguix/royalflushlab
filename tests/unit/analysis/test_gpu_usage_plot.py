@@ -14,7 +14,7 @@ from royalflushlab.analysis.scan import RunRecord
 from tests.unit.analysis.test_plot_readability import _record
 
 HEADER = (
-    "algorithm_elapsed_seconds,process_cpu_percent,process_rss_bytes,"
+    "record_type,algorithm_elapsed_seconds,process_cpu_percent,process_rss_bytes,"
     "gpu_memory_allocated_bytes,gpu_memory_reserved_bytes,gpu_device_utilization_percent\n"
 )
 
@@ -22,7 +22,8 @@ HEADER = (
 def _write(run_dir: Path, rows: list[str]) -> None:
     (run_dir / "common").mkdir(parents=True)
     (run_dir / "common" / "resource_metrics.csv").write_text(
-        HEADER + "".join(f"{row}\n" for row in rows), encoding="utf-8"
+        HEADER + "run_start,0,0,0,,,\n" + "".join(f"sample,{row}\n" for row in rows),
+        encoding="utf-8",
     )
 
 
