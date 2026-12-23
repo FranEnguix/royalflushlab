@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import statistics
 from pathlib import Path
 
@@ -504,11 +505,16 @@ CHANNEL_DISPLAY_NAMES = {
     "model": "Model exchange",
 }
 
+CONTROL_CHANNELS = ("epsilon", "degree")
+
 CHANNEL_COLORS = {"epsilon": "#636EFA", "degree": "#EF553B", "model": "#00CC96"}
 
 PANEL_FIGURE_WIDTH = 1100
 """Pixels. Two side-by-side bar panels need more than plotly's default 700 to
 label every algorithm."""
+
+CONTROL_PANEL_WIDTH = 400
+"""Extra pixels for the optional control-message panel."""
 
 
 def _payload_channel(payload_type: str) -> str:
@@ -519,7 +525,7 @@ def _payload_channel(payload_type: str) -> str:
     ``server_broadcast``, ``client_update``, ``initial_model_distribution``,
     ``semantic_bootstrap``, ...) collapses into this one channel, since the
     payload ``type`` for all of them is the model architecture identifier."""
-    if payload_type in ("epsilon", "degree"):
+    if payload_type in CONTROL_CHANNELS:
         return payload_type
     return "model"
 
@@ -551,6 +557,39 @@ def _message_composition_totals(
     return bytes_by_algo, counts_by_algo
 
 
+def _add_control_message_panel(
+    figure: go.Figure,
+    counts_by_algo: dict[str, dict[str, float]],
+    *,
+    algos: list[str],
+    max_count: float,
+    col: int,
+) -> None:
+    for channel in CONTROL_CHANNELS:
+        # Zero has no position on a log axis, so an unused channel is left out.
+        counts = [counts_by_algo[a].get(channel) or None for a in algos]
+        figure.add_trace(
+            go.Bar(
+                x=[display_name_for_algorithm(a) for a in algos],
+                y=counts,
+                text=[f"{count:.0f}" if count else "" for count in counts],
+                textposition="outside",
+                textangle=-90,
+                textfont={"size": 11},
+                constraintext="none",  # otherwise longer counts shrink to the bar width
+                name=CHANNEL_DISPLAY_NAMES[channel],
+                legendgroup=channel,
+                marker={"color": CHANNEL_COLORS[channel]},
+                showlegend=False,
+            ),
+            row=1,
+            col=col,
+        )
+    # Log axis ranges are powers of ten: start below 1 so one message is
+    # visible, and leave room above the tallest bar for its label.
+    figure.update_yaxes(type="log", range=[-0.3, math.log10(max_count) + 0.7], dtick=1, col=col)
+
+
 def plot_message_composition(
     record_by_algorithm: dict[str, ExperimentRecord], *, output_path: Path
 ) -> None:
@@ -558,17 +597,27 @@ def plot_message_composition(
     control messages), degree (CowL-family control messages), and model
     exchange (every topic that carries the model parameters themselves --
     consensus exchange, server broadcast, client update, initial model
-    distribution, semantic bootstrap, ...), as a 1x2 grid (design doc,
-    required plot 5)."""
+    distribution, semantic bootstrap, ...), as side-by-side panels (design
+    doc, required plot 5). A third, log-scale panel repeats the control
+    message counts alone: degrees are sent once per run, so their segment is
+    too thin to see next to thousands of model messages. It is left out when
+    no algorithm sends control messages."""
     from plotly.subplots import make_subplots
 
     algos = sorted(record_by_algorithm)
     algo_labels = [display_name_for_algorithm(a) for a in algos]
     bytes_by_algo, counts_by_algo = _message_composition_totals(record_by_algorithm)
 
-    figure = make_subplots(
-        rows=1, cols=2, subplot_titles=("Bytes by channel", "Messages by channel")
+    max_control_count = max(
+        (counts_by_algo[a].get(channel, 0.0) for a in algos for channel in CONTROL_CHANNELS),
+        default=0.0,
     )
+    has_control_messages = max_control_count > 0
+
+    titles = ["Bytes by channel", "Messages by channel"]
+    if has_control_messages:
+        titles.append("Control messages (log scale)")
+    figure = make_subplots(rows=1, cols=len(titles), subplot_titles=titles)
     panels = ((bytes_by_algo, 1), (counts_by_algo, 2))
     for totals_by_algo, col in panels:
         for channel in ("epsilon", "degree", "model"):
@@ -584,11 +633,15 @@ def plot_message_composition(
                 row=1,
                 col=col,
             )
+    if has_control_messages:
+        _add_control_message_panel(
+            figure, counts_by_algo, algos=algos, max_count=max_control_count, col=len(titles)
+        )
     figure.update_layout(
         barmode="stack",
         title="Communication composition",
         template="plotly_white",
-        width=PANEL_FIGURE_WIDTH,
+        width=PANEL_FIGURE_WIDTH + (CONTROL_PANEL_WIDTH if has_control_messages else 0),
     )
     figure.update_xaxes(dtick=1)
     _write_figure(figure, output_path)

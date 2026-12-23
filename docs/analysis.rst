@@ -209,6 +209,9 @@ control messages), ``degree`` (CowL-family control messages), and
 themselves -- consensus exchange, server broadcast, client update,
 initial model distribution, semantic bootstrap, ...). This keeps the
 plot readable regardless of how many distinct topics an algorithm uses.
+A separate log-scale panel shows the ``epsilon`` and ``degree`` message
+counts alone, because degrees are exchanged only once per run and their
+segment is otherwise too thin to see. Counts are totals across run seeds.
 
 Studies and cross-distribution summaries
 ---------------------------------------------

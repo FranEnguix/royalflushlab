@@ -70,6 +70,53 @@ def test_message_composition_uses_the_legend_color_in_both_panels(
     assert len({colors[0] for colors in colors_by_channel.values()}) == 3
 
 
+def _write_messages(run_dir: Path, counts: dict[str, int]) -> None:
+    folder = run_dir / "communication"
+    folder.mkdir(parents=True)
+    (folder / "model_sizes.csv").write_text(
+        "type,size\nmlp64_32,1000\nepsilon,8\ndegree,4\n", encoding="utf-8"
+    )
+    rows = [f"{name}\n" for name, count in counts.items() for _ in range(count)]
+    (folder / "messages.csv").write_text("type\n" + "".join(rows), encoding="utf-8")
+
+
+def test_control_messages_have_their_own_log_panel(
+    tmp_path: Path, figures: list[go.Figure]
+) -> None:
+    _write_messages(tmp_path / "col", {"mlp64_32": 200, "epsilon": 200})
+    _write_messages(tmp_path / "cowl", {"mlp64_32": 200, "degree": 2})
+    records = {name: _record(tmp_path / name) for name in ("col", "cowl")}
+
+    plot_message_composition(records, output_path=tmp_path / "p.png")
+
+    figure = figures[0]
+    assert figure.layout.yaxis3.type == "log"
+    assert figure.layout.yaxis3.range[0] <= 0  # a single message still has a visible bar
+    assert figure.layout.yaxis.type != "log"
+    assert figure.layout.yaxis2.type != "log"
+    control = {t.name: t for t in figure.data if t.yaxis == "y3"}
+    assert set(control) == {"Epsilon (consensus-learning)", "Degree (consensus-weighted)"}
+    # A log axis cannot show zero, so an unused channel is missing, not zero.
+    assert list(control["Epsilon (consensus-learning)"].y) == [200, None]
+    assert list(control["Degree (consensus-weighted)"].y) == [None, 2]
+    colors = {t.marker.color for t in figure.data if t.name == "Degree (consensus-weighted)"}
+    assert len(colors) == 1
+    assert len([t for t in figure.data if t.showlegend]) == 3
+
+
+def test_control_panel_is_omitted_without_control_messages(
+    tmp_path: Path, figures: list[go.Figure]
+) -> None:
+    _write_messages(tmp_path / "fedavg", {"mlp64_32": 5})
+
+    plot_message_composition(
+        {"fedavg": _record(tmp_path / "fedavg")}, output_path=tmp_path / "p.png"
+    )
+
+    titles = [a.text for a in figures[0].layout.annotations]
+    assert titles == ["Bytes by channel", "Messages by channel"]
+
+
 def test_resource_usage_separates_cpu_percent_from_memory(
     tmp_path: Path, figures: list[go.Figure]
 ) -> None:
