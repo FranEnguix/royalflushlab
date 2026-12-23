@@ -66,6 +66,7 @@ class ResourceUsage:
     max_process_rss_bytes: float | None
     max_gpu_memory_allocated_bytes: float | None
     max_gpu_memory_reserved_bytes: float | None
+    mean_gpu_utilization_percent: float | None
 
 
 def resource_usage_up_to(
@@ -75,14 +76,14 @@ def resource_usage_up_to(
     at or before ``cutoff_algorithm_elapsed_seconds`` -- the resource cost
     of reaching a specific budget, not the whole run's eventual maximum
     (which can be reached well after this budget, since a run continues
-    until every applicable budget is crossed). CPU utilization is a mean
+    until every applicable budget is crossed). CPU and GPU utilization are means
     across the interval (a momentary peak isn't representative of overall
-    load); RAM/GPU are the observed maximum (the peak is the actual risk
+    load); RAM/GPU memory are the observed maximum (the peak is the actual risk
     of running out of memory).
     """
     resource_metrics = read_csv(run_dir / "common" / "resource_metrics.csv")
     if resource_metrics.empty:
-        return ResourceUsage(None, None, None, None)
+        return ResourceUsage(None, None, None, None, None)
     scoped = resource_metrics[
         resource_metrics["algorithm_elapsed_seconds"] <= cutoff_algorithm_elapsed_seconds
     ]
@@ -90,6 +91,7 @@ def resource_usage_up_to(
     max_rss = None
     max_gpu_alloc = None
     max_gpu_reserved = None
+    mean_gpu_utilization = None
     if scoped["process_cpu_percent"].notna().any():
         mean_cpu = float(scoped["process_cpu_percent"].mean())
     if scoped["process_rss_bytes"].notna().any():
@@ -98,11 +100,14 @@ def resource_usage_up_to(
         max_gpu_alloc = float(scoped["gpu_memory_allocated_bytes"].max())
     if scoped["gpu_memory_reserved_bytes"].notna().any():
         max_gpu_reserved = float(scoped["gpu_memory_reserved_bytes"].max())
+    if scoped["gpu_device_utilization_percent"].notna().any():
+        mean_gpu_utilization = float(scoped["gpu_device_utilization_percent"].mean())
     return ResourceUsage(
         mean_cpu_percent=mean_cpu,
         max_process_rss_bytes=max_rss,
         max_gpu_memory_allocated_bytes=max_gpu_alloc,
         max_gpu_memory_reserved_bytes=max_gpu_reserved,
+        mean_gpu_utilization_percent=mean_gpu_utilization,
     )
 
 

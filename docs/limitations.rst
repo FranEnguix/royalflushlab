@@ -49,8 +49,10 @@ Timing and reproducibility
   consensus-iteration completion, evaluation), not true continuous
   peaks, because Royal Flush Lab deliberately does not run a background
   monitoring thread.
-- Device-wide GPU utilization/memory fields are informational only:
-  other processes on the same device can affect them.
+- Device-wide GPU utilization is informational only: other processes on
+  the same device can affect it, and each sample covers only the driver's
+  last sample period (up to one second). ``gpu_device_memory_used_bytes``
+  is reserved and always empty.
 
 Training-work accounting
 ------------------------------

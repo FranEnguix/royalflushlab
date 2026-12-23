@@ -65,7 +65,10 @@ from royalflushlab.analysis.plots import (
     plot_round_duration,
     plot_worst_vs_mean_agent,
 )
-from royalflushlab.analysis.resource_plots import plot_resource_usage_up_to_budget
+from royalflushlab.analysis.resource_plots import (
+    plot_gpu_usage_up_to_budget,
+    plot_resource_usage_up_to_budget,
+)
 from royalflushlab.analysis.scan import ExperimentRecord, scan_project
 from royalflushlab.analysis.tables import (
     agent_fairness_table,
@@ -456,6 +459,13 @@ def _write_by_budget_cell_plots(
         )
         if resources_path.exists():
             written_plots.append(str(resources_path))
+
+        gpu_path = budget_dir / "resources" / f"{label}__resources__gpu_usage.png"
+        plot_gpu_usage_up_to_budget(
+            applicable, elapsed_cutoff_by_run=elapsed_cutoffs, output_path=gpu_path
+        )
+        if gpu_path.exists():
+            written_plots.append(str(gpu_path))
 
 
 def _write_study_summary(

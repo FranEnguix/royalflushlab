@@ -651,12 +651,15 @@ def execute_run(
                 "cumulative_training_samples": budget_controller.counters.training_examples,
             }
         )
-        sample_resource_row(
-            record_type=record_type,
-            checkpoint_id=None,
-            activity_scope="algorithm",
-            consensus_iteration=consensus_iteration,
-        )
+        # Sampling is instrumentation: a GPU driver query must not consume the
+        # algorithm_time_seconds budget.
+        with algo_clock.paused():
+            sample_resource_row(
+                record_type=record_type,
+                checkpoint_id=None,
+                activity_scope="algorithm",
+                consensus_iteration=consensus_iteration,
+            )
 
         models = dict(algorithm.agent_models())
         if result.evaluation_agent_ids:

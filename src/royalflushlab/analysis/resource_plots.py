@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import statistics
 from pathlib import Path
 
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from royalflushlab.analysis.aggregate import resource_usage_up_to
+from royalflushlab.analysis.aggregate import ResourceUsage, resource_usage_up_to
 from royalflushlab.analysis.plots import PANEL_FIGURE_WIDTH, _write_figure
 from royalflushlab.analysis.scan import ExperimentRecord
 from royalflushlab.registries.algorithms import display_name_for_algorithm
@@ -104,3 +105,75 @@ def plot_resource_usage_up_to_budget(
     )
     figure.update_xaxes(dtick=1)
     _write_figure(figure, output_path)
+
+
+def plot_gpu_usage_up_to_budget(
+    record_by_algorithm: dict[str, ExperimentRecord],
+    *,
+    elapsed_cutoff_by_run: dict[Path, float],
+    output_path: Path,
+) -> None:
+    """GPU utilization and memory up to the moment each run reached a budget,
+    scoped like :func:`plot_resource_usage_up_to_budget`. Utilization is the
+    mean across runs of each run's mean; memory is the maximum across runs.
+    A panel without any recorded value is left out (older CUDA results have
+    memory but no utilization), and a CPU study writes nothing."""
+    algos = sorted(record_by_algorithm)
+    usage_by_algo: dict[str, list[ResourceUsage]] = {
+        algo_name: [
+            resource_usage_up_to(run.run_dir, cutoff_algorithm_elapsed_seconds=cutoff)
+            for run in record_by_algorithm[algo_name].runs
+            if (cutoff := elapsed_cutoff_by_run.get(run.run_dir)) is not None
+        ]
+        for algo_name in algos
+    }
+    utilization: list[float | None] = []
+    allocated: list[float | None] = []
+    reserved: list[float | None] = []
+    for algo_name in algos:
+        usages = usage_by_algo[algo_name]
+        percents = [
+            u.mean_gpu_utilization_percent
+            for u in usages
+            if u.mean_gpu_utilization_percent is not None
+        ]
+        utilization.append(statistics.mean(percents) if percents else None)
+        allocated.append(max_megabytes([u.max_gpu_memory_allocated_bytes for u in usages]))
+        reserved.append(max_megabytes([u.max_gpu_memory_reserved_bytes for u in usages]))
+
+    candidate_panels = (
+        ("Utilization (%)", (("Mean GPU utilization (%)", utilization),)),
+        (
+            "Memory (MB)",
+            (
+                ("Max GPU memory allocated (MB)", allocated),
+                ("Max GPU memory reserved (MB)", reserved),
+            ),
+        ),
+    )
+    panels = [
+        (title, traces)
+        for title, traces in candidate_panels
+        if any(value is not None for _, values in traces for value in values)
+    ]
+    if not panels:
+        return
+
+    algo_labels = [display_name_for_algorithm(a) for a in algos]
+    figure = make_subplots(rows=1, cols=len(panels), subplot_titles=[title for title, _ in panels])
+    for col, (_, traces) in enumerate(panels, start=1):
+        for name, values in traces:
+            figure.add_trace(go.Bar(x=algo_labels, y=values, name=name), row=1, col=col)
+    figure.update_layout(
+        barmode="group",
+        title="GPU usage up to budget reached",
+        template="plotly_white",
+        width=PANEL_FIGURE_WIDTH,
+    )
+    figure.update_xaxes(dtick=1)
+    _write_figure(figure, output_path)
+
+
+def max_megabytes(byte_values: list[float | None]) -> float | None:
+    known = [value for value in byte_values if value is not None]
+    return max(known) / BYTES_PER_MB if known else None
