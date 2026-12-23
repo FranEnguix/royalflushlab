@@ -4,7 +4,7 @@ Model and trainer registries
 Model registry
 ------------------
 
-Three model families are registered, sufficient to cover every documented
+Four model families are registered, sufficient to cover every documented
 dataset family:
 
 - ``mlp{h1}_{h2}_...``: a parametrized multilayer perceptron whose hidden
@@ -19,6 +19,11 @@ dataset family:
   reproducibility from the run seed alone). Its first convolution is
   rebuilt for non-3-channel input (e.g. grayscale MNIST/FashionMNIST).
   Valid only for image datasets.
+- ``resnet8_gn``: an 8-layer residual network with 78,000 weights, using the
+  CIFAR layout of He et al. (2016) with group normalization. Prefer it to
+  ``cnn_small`` for CIFAR-10. Batch normalization keeps running statistics that
+  depend on each agent's own labels, which makes averaged models worse under
+  label skew. Valid only for image datasets.
 
 A workload pairs one dataset with one compatible model
 (``workload.model.name`` must belong to a family in the dataset's

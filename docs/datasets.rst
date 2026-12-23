@@ -18,15 +18,15 @@ Registered datasets
    * - ``mnist``
      - MNIST
      - image
-     - ``mlp``, ``cnn``, ``mobilenet``
+     - ``mlp``, ``cnn``, ``mobilenet``, ``resnet``
    * - ``fashion_mnist``
      - FashionMNIST
      - image
-     - ``mlp``, ``cnn``, ``mobilenet``
+     - ``mlp``, ``cnn``, ``mobilenet``, ``resnet``
    * - ``cifar10``
      - CIFAR-10
      - image
-     - ``mlp``, ``cnn``, ``mobilenet``
+     - ``mlp``, ``cnn``, ``mobilenet``, ``resnet``
 
 Train/test split
 --------------------

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 import torch
 
 from royalflushlab.config.schemas.workload import ModelConfig
@@ -129,3 +130,19 @@ def test_model_init_does_not_leak_global_rng_state() -> None:
     )
     after = torch.get_rng_state()
     assert torch.equal(before, after)
+
+
+@pytest.mark.parametrize("shape", [(1, 28, 28), (3, 32, 32)])
+def test_resnet_has_eight_layers_and_no_buffers(shape: tuple[int, int, int]) -> None:
+    model = build_model(
+        ModelConfig(name="resnet8_gn", dropout=None),
+        input_shape=shape,
+        num_classes=10,
+        run_seed=1,
+        owner_id="a1",
+    )
+    assert model(torch.randn(2, *shape)).shape == (2, 10)
+    assert list(model.buffers()) == []
+    # Seven 3x3 convolutions and the classifier; 1x1 shortcuts are not counted.
+    weighted = [p for p in model.parameters() if p.ndim == 2 or p.shape[-1] == 3]
+    assert len(weighted) == 8

@@ -21,7 +21,7 @@ def test_dry_bean_is_tabular_and_mlp_only() -> None:
 def test_image_datasets_support_all_families(key: str) -> None:
     info = get_dataset_info(key)
     assert info.kind == "image"
-    assert set(info.compatible_model_families) == {"mlp", "cnn", "mobilenet"}
+    assert set(info.compatible_model_families) == {"mlp", "cnn", "mobilenet", "resnet"}
     assert info.has_builtin_train_test_split is True
     assert info.requires_train_split is False
 

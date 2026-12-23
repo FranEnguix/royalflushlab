@@ -10,6 +10,9 @@ family are registered (design_decisions.md, item 6):
   randomly initialized (not pretrained) weights, so that model
   initialization stays deterministic from the run seed. Valid only for
   image datasets.
+- ``resnet8_gn``: an 8-layer residual network with group normalization. Valid
+  only for image datasets. It keeps no running statistics, so nothing but
+  trained weights is averaged between agents.
 """
 
 from __future__ import annotations
@@ -27,7 +30,7 @@ class ModelInfo:
     """Static metadata about one registered model identifier."""
 
     key: str
-    family: str  # "mlp", "cnn", "mobilenet"
+    family: str  # "mlp", "cnn", "mobilenet", "resnet"
     hidden_sizes: tuple[int, ...]
     """Populated only for the "mlp" family; empty otherwise."""
 
@@ -35,6 +38,7 @@ class ModelInfo:
 _FIXED_MODEL_REGISTRY: dict[str, ModelInfo] = {
     "cnn_small": ModelInfo(key="cnn_small", family="cnn", hidden_sizes=()),
     "mobilenet_v3_small": ModelInfo(key="mobilenet_v3_small", family="mobilenet", hidden_sizes=()),
+    "resnet8_gn": ModelInfo(key="resnet8_gn", family="resnet", hidden_sizes=()),
 }
 
 

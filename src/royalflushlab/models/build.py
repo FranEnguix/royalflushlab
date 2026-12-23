@@ -12,6 +12,7 @@ from royalflushlab.config.schemas.workload import ModelConfig
 from royalflushlab.models.cnn import SmallCNN
 from royalflushlab.models.mlp import MLP
 from royalflushlab.models.mobilenet import build_mobilenet_v3_small
+from royalflushlab.models.resnet import SmallResNet
 from royalflushlab.randomness import model_init_rng
 from royalflushlab.registries.models import get_model_info
 
@@ -35,6 +36,13 @@ def _construct(
         return SmallCNN(in_channels=input_shape[0], num_classes=num_classes, dropout=dropout)
     if info.family == "mobilenet":
         return build_mobilenet_v3_small(in_channels=input_shape[0], num_classes=num_classes)
+    if info.family == "resnet":
+        return SmallResNet(
+            in_channels=input_shape[0],
+            num_classes=num_classes,
+            blocks_per_stage=1,
+            dropout=dropout,
+        )
     raise ValueError(
         f"Unhandled model family '{info.family}'."
     )  # pragma: no cover - registry-guarded

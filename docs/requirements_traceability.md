@@ -49,7 +49,7 @@ exist in code.
 | MNIST / FashionMNIST / CIFAR-10 adapters | `data/mnist.py`, `data/fashion_mnist.py`, `data/cifar10.py` | `tests/unit/data/` |
 | IID / Dirichlet partitioning + min-10 retry | `data/partition.py` | `tests/unit/data/test_partition.py` |
 | Local validation split | `data/partition.py` | `tests/unit/data/test_partition.py` |
-| MLP / CNN / MobileNet registry | `models/mlp.py`, `models/cnn.py`, `models/mobilenet.py`, `registries/models.py` | `tests/unit/models/` |
+| MLP / CNN / MobileNet / ResNet registry | `models/mlp.py`, `models/cnn.py`, `models/mobilenet.py`, `models/resnet.py`, `registries/models.py` | `tests/unit/models/` |
 | Optimizer/loss registry (Adam, cross-entropy) | `training/optim.py` | `tests/unit/training/` |
 | Local training + evaluation service | `training/local_train.py`, `evaluation/evaluator.py` | `tests/unit/training/`, `tests/unit/evaluation/` |
 | Scalar metrics (loss, accuracy, balanced_accuracy, precision/recall/F1 macro+weighted) | `evaluation/metrics.py` | `tests/unit/evaluation/test_metrics.py` |
