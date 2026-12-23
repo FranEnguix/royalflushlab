@@ -121,6 +121,10 @@ Execution model
   workers. This is what makes runs replayable, but it also means
   wall-clock timings do not reflect a genuinely distributed deployment's
   network conditions.
+- ``col`` and ``cowl`` are simulated with all agents in the same round, although
+  they only require waiting for neighbors (:doc:`rounds`). The models of each
+  agent and round are the same, but agents being in different rounds at one
+  moment is not reproduced.
 - Topology in version 1 is static per run (no dynamic agent
   join/leave/failure model beyond the recorded change events that a
   custom topology source could in principle encode).

@@ -49,9 +49,12 @@ For asynchronous algorithms (`acol`, `acowl`, `sim_sacoal_kappa`,
 is a single discrete event: one
 pairwise consensus interaction, one local-training completion, one
 consensus-step-warmup pairwise exchange, or one semantic-bootstrap
-exchange. The mandated evaluation cadence ("every completed asynchronous
-agent-local round") is the coarse, always-triggered case; any atomic event
-that is not itself a local-round boundary but crosses a budget triggers an
+exchange. The regular evaluation happens at the first completed agent-local
+round after each further round's worth of training (`evaluation/cadence.py`).
+The design doc asked for one after every agent-local round, but that evaluated
+asynchronous algorithms `num_agents` times as often as the others, took most of
+their run time, and gave them more candidates for the best checkpoint. Any
+atomic event that crosses a budget without such an evaluation triggers an
 **additional** whole-system evaluation, exactly as required by "An
 asynchronous end-of-local-round evaluation is a coherent whole-system
 snapshot: evaluate every current agent model and recompute global

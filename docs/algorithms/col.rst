@@ -48,6 +48,8 @@ agree. ``rfl expand`` warns about these networks. The step size is kept as
 defined: ``1 / (max_degree + 1)`` would converge, but on every network where all
 agents have the same number of neighbors it is exactly :doc:`cowl`.
 
+- **Synchronization**: an agent waits for its neighbors, not for the whole
+  network (see :doc:`../rounds`).
 - **Model ownership**: one model per agent.
 - **Communication**: at every consensus interaction, every agent sends its
   model and its current ``epsilon`` to every neighbor

@@ -92,3 +92,21 @@ def test_learning_rate_of_the_algorithm_is_the_one_used(tmp_path: Path) -> None:
     shared = server_weights(None)  # training.lr is 0.01 in the helper
     assert torch.equal(server_weights(0.01), shared)
     assert not torch.allclose(server_weights(0.1), shared)
+
+
+@pytest.mark.parametrize("name", ["cowl", "acowl"])
+def test_every_algorithm_is_evaluated_once_per_pass(tmp_path: Path, name: str) -> None:
+    run_dir, summary = _run(tmp_path, name, iterations=2)
+
+    timings = pd.read_csv(run_dir / "common" / "timings.csv")
+    evaluations = timings[timings["record_type"] == "evaluation"]
+    at_round_end = evaluations["evaluation_reason"].isin(["round_end", "round_end_and_budget"])
+    assert PASSES - 1 <= at_round_end.sum() <= PASSES + 1
+
+    # The budget is still scored at the first action that reaches it.
+    reached = evaluations[evaluations["checkpoint_id"] == summary.checkpoint_id].iloc[0]
+    actions = timings[timings["record_type"] != "evaluation"]
+    _, target = _examples(run_dir, summary)
+    first = actions[actions["cumulative_training_samples"] >= target].iloc[0]
+    assert reached["cumulative_training_samples"] == first["cumulative_training_samples"]
+    assert reached["cumulative_message_count"] == first["cumulative_message_count"]

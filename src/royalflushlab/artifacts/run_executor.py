@@ -39,6 +39,7 @@ from royalflushlab.config.schemas.experiment import ConcreteExperiment
 from royalflushlab.data.base import ClassInfo
 from royalflushlab.data.loader import DEFAULT_DATA_ROOT, load_dataset_bundle
 from royalflushlab.data.partition import AgentSplit, partition_agents
+from royalflushlab.evaluation.cadence import RoundCadence
 from royalflushlab.evaluation.evaluator import evaluate_model
 from royalflushlab.evaluation.metrics import POOLED_VALIDATION_SPLIT
 from royalflushlab.registries.algorithms import aggregation_kind_for_algorithm, get_algorithm_info
@@ -602,10 +603,10 @@ def execute_run(
         return checkpoint_id
 
     algo_info_applicable = algo_info.applicable_budgets
+    training_pool_size = sum(len(split.train_indices) for split in agent_splits)
+    cadence = RoundCadence(examples_per_round=training_pool_size * experiment.training.local_epochs)
     budget_controller = BudgetController(
-        targets=experiment.budgets.resolve(
-            training_pool_size=sum(len(split.train_indices) for split in agent_splits)
-        ),
+        targets=experiment.budgets.resolve(training_pool_size=training_pool_size),
         applicable_budgets=algo_info_applicable,
         clock=algo_clock,
     )
@@ -742,7 +743,13 @@ def execute_run(
             )
 
         models = dict(algorithm.agent_models())
-        if result.evaluation_agent_ids:
+        # A global round is always evaluated. Agents of an asynchronous algorithm
+        # finish theirs one by one, so only one in num_agents of those is.
+        round_is_due = bool(result.evaluation_agent_ids) and (
+            result.completed_global_round is not None
+            or cadence.is_due(budget_controller.counters.training_examples)
+        )
+        if round_is_due or (result.evaluation_agent_ids and newly_crossed):
             reason = "round_end_and_budget" if newly_crossed else "round_end"
             checkpoint_id = do_evaluation(
                 owner_ids=list(result.evaluation_agent_ids),
