@@ -58,7 +58,8 @@ addressable checkpoint exists -- up to that checkpoint, more robust than
 a single point-in-time snapshot; cumulative/resource fields (message
 count, bytes, wall/algorithm time, peak RAM/GPU) are the value *at* that
 checkpoint, since averaging a monotonic counter over time isn't
-meaningful. Energy/CO2 stay whole-run (one total is recorded per run).
+meaningful. Energy/CO2 cover the algorithm's own work up to that
+checkpoint, without metric evaluation.
 
 Statistics
 --------------
@@ -176,8 +177,8 @@ reached checkpoint, never ``"last"`` (algorithm names escaped via
    instrumentation time, maximum observed RAM/CUDA memory at the
    budget-reached checkpoint (``training_time_seconds`` has no
    per-checkpoint snapshot in the artifacts and is reported
-   ``not_applicable`` here), plus whole-run energy and CO2-equivalent
-   emissions.
+   ``not_applicable`` here), plus the algorithm's energy and CO2-equivalent
+   emissions up to that checkpoint.
 5. ``coalition_diagnostics_table`` -- coalition size and churn for
    coalition algorithms present in the cell, restricted to snapshots up
    to the budget-reached checkpoint (renders a placeholder note when the
@@ -316,13 +317,11 @@ plot, both built from budget-anchored summaries, plus:
   consensus (CowL) directly.
 - ``baselines`` -- ``local``, ``centralized``, ``fedavg``, ``fedprox``
   (``ALGORITHM_FAMILIES["baselines_all"]``).
-- ``co2eq`` -- energy/emissions. ``computer_metrics.csv`` records one
-  cumulative total per run (not a time series), so this cannot genuinely
-  be scoped to a budget's cutoff; it is included in every budget's
-  folder for structural consistency, showing the same whole-run values
-  regardless of which budget folder it appears under (see
-  ``royalflushlab.analysis.energy_plots.plot_energy_and_emissions``). Energy
-  (J) and CO2eq (mg) have one panel each, as mean ± SD across seeds. If a
+- ``co2eq`` -- energy (J) and CO2eq (mg) of the algorithm's own work until
+  each run reached this budget, one panel each, as mean ± SD across seeds
+  (see ``royalflushlab.analysis.energy_plots.plot_energy_and_emissions``).
+  Metric evaluation is excluded, as it is from ``algorithm_time_seconds``.
+  Results recorded without ``algorithm_energy_joules`` show no energy. If a
   cell's runs obtained energy in different ways, or used different carbon
   intensities, ``analyze`` prints a warning and leaves the affected values out
   of the plot and the table.

@@ -13,11 +13,11 @@ from royalflushlab.analysis.energy_plots import (
     plot_energy_and_emissions,
     without_incomparable_energy,
 )
-from royalflushlab.analysis.run_energy import UNRECORDED_SOURCE, read_run_energy
+from royalflushlab.analysis.run_energy import RunEnergy, read_run_energy
 from royalflushlab.analysis.tables import runtime_sustainability_table
 from tests.unit.analysis.test_plots import _summary
 
-HEADER = "run_id,energy_source,energy_kwh,emissions_kgco2eq,emissions_rate_kgco2eq_per_kwh\n"
+HEADER = "run_id,energy_source,energy_kwh,algorithm_energy_kwh,emissions_rate_kgco2eq_per_kwh\n"
 
 
 def _run(joules: float | None, *, source: str = "s", intensity: float = 360.0) -> RunSummary:
@@ -43,17 +43,30 @@ def _write(run_dir: Path, text: str) -> Path:
     return run_dir
 
 
-def test_reads_energy_in_joules_and_co2_in_milligrams(tmp_path: Path) -> None:
-    energy = read_run_energy(_write(tmp_path, HEADER + "r,apple_counters,0.5,0.0002,0.0004\n"))
+def test_reads_only_the_algorithm_energy_of_the_whole_run(tmp_path: Path) -> None:
+    energy = read_run_energy(_write(tmp_path, HEADER + "r,apple_counters,0.9,0.5,0.0004\n"))
     assert energy.joules == pytest.approx(1_800_000)
     assert energy.emissions_mg == pytest.approx(200)
     assert energy.carbon_intensity_g_per_kwh == 0.4
     assert energy.source == "apple_counters"
 
 
-def test_older_results_are_marked_as_having_an_unrecorded_source(tmp_path: Path) -> None:
-    energy = read_run_energy(_write(tmp_path, "run_id,energy_kwh,emissions_kgco2eq\nr,1.0,0.1\n"))
-    assert energy.source == UNRECORDED_SOURCE
+def test_co2_at_a_checkpoint_uses_the_energy_at_that_checkpoint(tmp_path: Path) -> None:
+    run_dir = _write(tmp_path, HEADER + "r,apple_counters,0.9,0.5,0.0004\n")
+    energy = read_run_energy(run_dir, joules=900_000)
+    assert energy.joules == 900_000
+    assert energy.emissions_mg == pytest.approx(100)
+
+
+def test_energy_is_kept_without_a_carbon_intensity(tmp_path: Path) -> None:
+    energy = read_run_energy(_write(tmp_path, HEADER + "r,apple_counters,0.9,0.5,\n"))
+    assert energy.joules == pytest.approx(1_800_000)
+    assert energy.emissions_mg is None
+
+
+def test_older_results_with_only_a_whole_run_total_have_no_energy(tmp_path: Path) -> None:
+    text = "run_id,energy_source,energy_kwh,emissions_kgco2eq\nr,apple_counters,1.0,0.1\n"
+    assert read_run_energy(_write(tmp_path, text)) == RunEnergy()
 
 
 def test_plot_has_separate_panels_with_mean_and_sd_across_seeds(tmp_path: Path) -> None:

@@ -48,12 +48,9 @@ def _cleared(runs_by_algorithm: RunsByAlgorithm, *, energy: bool) -> RunsByAlgor
 
 
 def plot_energy_and_emissions(runs_by_algorithm: RunsByAlgorithm, *, output_path: Path) -> None:
-    """Whole-run energy and CO2, as mean ± SD across seeds.
-
-    One total is recorded per run, not a time series, so unlike the trajectory
-    and resource-usage plots this is never scoped to a budget's
-    reached-checkpoint: every budget folder shows the same values. A quantity
-    that no run recorded has no panel, and nothing is written without energy.
+    """Energy and CO2 of the algorithm's own work up to a budget, as mean ± SD
+    across seeds. A quantity that no run recorded has no panel, and nothing is
+    written without energy.
     """
     panels = []
     for title, name, field in (
@@ -80,7 +77,7 @@ def plot_energy_and_emissions(runs_by_algorithm: RunsByAlgorithm, *, output_path
     for col, (_, bar) in enumerate(panels, start=1):
         figure.add_trace(bar, row=1, col=col)
     figure.update_layout(
-        title="Whole-run energy and carbon-equivalent emissions",
+        title="Algorithm energy and carbon-equivalent emissions up to budget reached",
         template="plotly_white",
         width=PANEL_FIGURE_WIDTH,
         showlegend=False,

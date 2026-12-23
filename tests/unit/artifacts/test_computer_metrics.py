@@ -41,12 +41,17 @@ def test_write_computer_metrics_csv_includes_run_id(tmp_path: Path) -> None:
 
 
 class FakeMeter:
+    read_cost_joules = 0.0
+
     def __init__(self, *, fail_on: str | None = None) -> None:
         self.fail_on = fail_on
 
     def start(self) -> None:
         if self.fail_on == "start":
             raise RuntimeError("no start")
+
+    def read(self) -> EnergyReading:
+        return EnergyReading(cpu_joules=0, gpu_joules=0, ram_joules=0, source="fake")
 
     def stop(self) -> EnergyReading:
         if self.fail_on == "stop":

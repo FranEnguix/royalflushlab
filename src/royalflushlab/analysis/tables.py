@@ -237,7 +237,7 @@ def runtime_sustainability_table(
     return build_table(
         caption=(
             f"Runtime and sustainability (at the {budget_name} checkpoint; energy/CO2eq "
-            f"are whole-run) -- {group_name}, {cell_label}"
+            f"exclude evaluation) -- {group_name}, {cell_label}"
         ),
         label=f"tab:runtime-sustainability-{budget_name}-{group_name}-{cell_label}",
         column_names=[

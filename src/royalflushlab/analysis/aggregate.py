@@ -21,7 +21,7 @@ from pathlib import Path
 import pandas as pd
 
 from royalflushlab.analysis.csv_reader import read_csv
-from royalflushlab.analysis.run_energy import read_run_energy
+from royalflushlab.analysis.run_energy import RunEnergy, read_run_energy
 from royalflushlab.analysis.trajectories import BUDGET_X_FIELD
 from royalflushlab.artifacts.checkpoints import CHECKPOINT_KIND_BY_BUDGET
 from royalflushlab.evaluation.metrics import POOLED_VALIDATION_SPLIT
@@ -50,6 +50,7 @@ class RunSummary:
     max_gpu_memory_allocated_bytes: float | None
     max_gpu_memory_reserved_bytes: float | None
     energy_joules: float | None = None
+    """The algorithm's own energy, without evaluation or other measuring."""
     energy_source: str | None = None
     """How energy was obtained; values from different sources are not comparable."""
     emissions_mg: float | None = None
@@ -301,10 +302,8 @@ def load_budget_run_summary(
     both available per-checkpoint; ``training_time_seconds`` has no
     per-checkpoint snapshot anywhere in the artifacts (it is accumulated in
     a single process-wide counter read only once, at the very end of the
-    run) and is left ``None`` rather than approximated. ``energy_joules``/
-    ``emissions_mg`` stay whole-run, matching the documented
-    limitation of :func:`royalflushlab.analysis.energy_plots.plot_energy_and_emissions`
-    (one total is recorded per run).
+    run) and is left ``None`` rather than approximated. ``energy_joules``
+    and ``emissions_mg`` cover the algorithm's own work up to that checkpoint.
     """
     manifest = read_csv(run_dir / "checkpoints" / "checkpoint_manifest.csv")
     checkpoint_id = _reached_checkpoint_id(manifest, budget_name=budget_name)
@@ -400,7 +399,12 @@ def load_budget_run_summary(
         run_dir, cutoff_algorithm_elapsed_seconds=cutoff_algorithm_elapsed_seconds
     )
 
-    energy = read_run_energy(run_dir)
+    checkpoint_joules = cutoff_row.get("algorithm_energy_joules")
+    energy = (
+        RunEnergy()
+        if pd.isna(checkpoint_joules)
+        else read_run_energy(run_dir, joules=float(checkpoint_joules))
+    )
 
     coalition_sizes: dict[str, list[tuple[int, int]]] = {}
     coalitions_path = run_dir / "coalition" / "coalitions.csv"

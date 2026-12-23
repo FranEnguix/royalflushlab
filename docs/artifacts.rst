@@ -72,6 +72,9 @@ Per-run files (``run_seed{seed}/common/``)
    ``cumulative_optimizer_steps``, ``cumulative_training_samples``) give
    the actual observed values at each activity boundary, which can exceed
    a budget target because actions are atomic (see :doc:`budgets`).
+   ``algorithm_energy_joules``, on evaluation rows only, is the energy the
+   algorithm has used so far, excluding every pause of the algorithm clock
+   for evaluation or checkpoint saving.
    This is a timing record, not an event trace: it never logs random
    draws, candidate lists, or message ordering.
 
@@ -112,7 +115,9 @@ Per-run files (``run_seed{seed}/common/``)
    for each part, such as ``CPU=cpu_load`` for an estimate. Emissions are
    ``energy_kwh * carbon_intensity_g_per_kwh / 1000``, in kg, with the
    intensity from the grid's ``runtime`` section; without that field they
-   are empty.
+   are empty. ``energy_kwh`` covers the whole run, including evaluation.
+   ``algorithm_energy_kwh`` and ``algorithm_emissions_kgco2eq`` cover only
+   the algorithm's own work, and are the ones to compare.
 
 ``confusion_matrices.csv``
    Sparse diagnostic snapshots -- one global-test matrix per unique

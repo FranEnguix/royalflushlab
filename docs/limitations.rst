@@ -44,10 +44,12 @@ Timing and reproducibility
   machines CodeCarbon reads the GPU energy counter of every NVIDIA GPU it can
   see, always estimates memory, and estimates the CPU unless the machine lets
   it read the CPU's counters. ``energy_source`` records the method.
-- Energy is measured over the whole run, including metric evaluation and
-  other instrumentation, which ``algorithm_time_seconds`` excludes. An
-  algorithm that is evaluated more often therefore shows more energy than its
-  own work needed.
+- The algorithm's own energy is the sum of the segments between
+  evaluations. Reading Apple's counters costs about as much energy as a few
+  milliseconds of work, so its average cost is measured at the start of each
+  run and subtracted from every segment. Rounds of only a few milliseconds
+  still have an error of several percent. CodeCarbon's CPU and memory values
+  are estimates, and are less reliable over short segments.
 - CO2 uses one fixed carbon intensity for the whole study, not the
   electricity mix at the time of the run.
 - GPU utilization is not recorded on Apple GPUs, because PyTorch does not

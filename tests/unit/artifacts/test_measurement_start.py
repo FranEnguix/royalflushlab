@@ -11,6 +11,7 @@ from unittest.mock import patch
 import pytest
 
 from royalflushlab.artifacts import run_executor
+from royalflushlab.artifacts.energy_meter import EnergyReading
 from royalflushlab.artifacts.run_executor import execute_run
 from tests.unit.analysis._helpers import build_experiment, fake_bundle
 
@@ -124,3 +125,62 @@ def test_peak_memory_is_reported_above_the_starting_level(
 
     # Results recorded before the baseline existed cannot be compared fairly.
     assert usage.peak_rss_above_start_bytes == (30.0 if has_baseline else None)
+
+
+class CountingMeter:
+    """Every energy reading adds one joule; the readings' order is recorded."""
+
+    read_cost_joules = 0.0
+
+    def __init__(self) -> None:
+        self.reads = 0
+
+    def start(self) -> None: ...
+
+    def read(self) -> EnergyReading:
+        self.reads += 1
+        return EnergyReading(cpu_joules=self.reads, gpu_joules=0, ram_joules=0, source="fake")
+
+    def stop(self) -> EnergyReading:
+        return self.read()
+
+
+def test_evaluation_and_checkpoint_saving_use_no_algorithm_energy(tmp_path: Path) -> None:
+    """Each finished algorithm segment has two readings, so it counts one
+    joule; energy used during instrumentation must never be added."""
+    meter = CountingMeter()
+    reads_during: list[int] = []
+
+    def spy(real: Any) -> Any:
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            meter.reads += 1000  # what evaluating or saving "costs"
+            reads_during.append(meter.reads)
+            return real(*args, **kwargs)
+
+        return wrapper
+
+    metrics = run_executor.computer_metrics_artifacts
+    manager = run_executor.CheckpointManager
+    with (
+        patch.object(metrics, "create_energy_meter", return_value=meter),
+        patch.object(run_executor, "evaluate_model", spy(run_executor.evaluate_model)),
+        patch.object(manager, "_ensure_saved", spy(manager._ensure_saved)),
+        patch("royalflushlab.artifacts.run_executor.load_dataset_bundle", fake_bundle),
+    ):
+        execute_run(
+            build_experiment("exp", algorithm="local"),
+            seed=1,
+            run_dir=tmp_path / "run_seed1",
+            graphs_dir=tmp_path / "graphs",
+        )
+
+    assert reads_during
+    evaluations = [
+        float(r["algorithm_energy_joules"])
+        for r in _rows(tmp_path / "run_seed1", "timings.csv")
+        if r["record_type"] == "evaluation"
+    ]
+    assert evaluations == sorted(evaluations)
+    assert 0 < evaluations[-1] < 1000
+    summary = _rows(tmp_path / "run_seed1", "computer_metrics.csv")[0]
+    assert float(summary["energy_kwh"]) > float(summary["algorithm_energy_kwh"]) > 0

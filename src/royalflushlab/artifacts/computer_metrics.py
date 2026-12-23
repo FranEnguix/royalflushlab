@@ -19,6 +19,7 @@ from typing import Any
 from royalflushlab.artifacts.csv_io import write_csv
 from royalflushlab.artifacts.energy_meter import (
     JOULES_PER_KWH,
+    AlgorithmEnergy,
     EnergyMeter,
     EnergyReading,
     create_energy_meter,
@@ -41,6 +42,8 @@ FIELDNAMES = [
     "energy_kwh",
     "emissions_kgco2eq",
     "emissions_rate_kgco2eq_per_kwh",
+    "algorithm_energy_kwh",
+    "algorithm_emissions_kgco2eq",
 ]
 
 
@@ -57,11 +60,14 @@ class CarbonResult:
     energy_kwh: float | None = None
     emissions_kgco2eq: float | None = None
     emissions_rate_kgco2eq_per_kwh: float | None = None
+    algorithm_energy_kwh: float | None = None
+    algorithm_emissions_kgco2eq: float | None = None
 
 
 @dataclass
 class CarbonTrackingHandle:
     meter: EnergyMeter | None
+    algorithm_energy: AlgorithmEnergy
     enabled: bool
     started_at: datetime
 
@@ -86,7 +92,12 @@ def start_carbon_tracking(*, output_dir: Path, enabled: bool = True) -> CarbonTr
         except Exception:
             logger.warning("Energy will not be recorded for this run.", exc_info=True)
             meter = None
-    return CarbonTrackingHandle(meter=meter, enabled=enabled, started_at=started_at)
+    return CarbonTrackingHandle(
+        meter=meter,
+        algorithm_energy=AlgorithmEnergy(meter),
+        enabled=enabled,
+        started_at=started_at,
+    )
 
 
 def stop_carbon_tracking(
@@ -123,6 +134,9 @@ def stop_carbon_tracking(
         ram_energy_kwh=reading.ram_joules / JOULES_PER_KWH,
         energy_kwh=reading.total_joules / JOULES_PER_KWH,
     )
+    algorithm_joules = handle.algorithm_energy.joules
+    if algorithm_joules is not None:
+        result = replace(result, algorithm_energy_kwh=algorithm_joules / JOULES_PER_KWH)
     if carbon_intensity_g_per_kwh is not None:
         result = replace(
             result,
@@ -130,6 +144,13 @@ def stop_carbon_tracking(
                 reading.total_joules, carbon_intensity_g_per_kwh=carbon_intensity_g_per_kwh
             ),
             emissions_rate_kgco2eq_per_kwh=carbon_intensity_g_per_kwh / GRAMS_PER_KG,
+            algorithm_emissions_kgco2eq=(
+                None
+                if algorithm_joules is None
+                else emissions_kgco2eq(
+                    algorithm_joules, carbon_intensity_g_per_kwh=carbon_intensity_g_per_kwh
+                )
+            ),
         )
     return asdict(result)
 

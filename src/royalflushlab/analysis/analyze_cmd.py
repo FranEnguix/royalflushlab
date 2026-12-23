@@ -26,8 +26,8 @@ Output layout:
   of ``global`` (every algorithm present), ``col_family``/``cowl_family``
   (a DFL family plus the ``fedavg`` baseline), ``col_vs_cowl`` (both DFL
   families together, no baselines), ``baselines``
-  (``local``/``centralized``/``fedavg``/``fedprox``), ``co2eq`` (whole-run
-  energy/emissions, not budget-scoped -- see
+  (``local``/``centralized``/``fedavg``/``fedprox``), ``co2eq`` (the
+  algorithm's own energy/emissions, budget-scoped -- see
   :func:`royalflushlab.analysis.energy_plots.plot_energy_and_emissions`), and
   ``resources`` (RAM/GPU, budget-scoped). With ``--selection``, ``selected``
   is one more group: everything except the variants that were not chosen.

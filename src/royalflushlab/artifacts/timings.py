@@ -25,6 +25,7 @@ FIELDNAMES = [
     "cumulative_communication_bytes",
     "cumulative_optimizer_steps",
     "cumulative_training_samples",
+    "algorithm_energy_joules",
 ]
 
 

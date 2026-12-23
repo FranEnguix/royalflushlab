@@ -318,6 +318,18 @@ def execute_run(
         return f"e{state['checkpoint_counter']:06d}"
 
     algo_clock = PausableClock(time_fn=lambda: synchronized_time(device, monotonic))
+    algorithm_energy = carbon_handle.algorithm_energy
+
+    def pause_algorithm() -> None:
+        # The clock first: it waits for the device, so the energy reading
+        # covers all of the algorithm's work and its own cost is not timed.
+        algo_clock.pause()
+        algorithm_energy.pause()
+
+    def resume_algorithm() -> None:
+        algorithm_energy.resume()
+        algo_clock.resume()
+
     training_timing.reset()
 
     def eval_data_for(
@@ -373,7 +385,7 @@ def execute_run(
     ) -> str:
         checkpoint_id = next_checkpoint_id()
         evaluated_at = _now()
-        algo_clock.pause()
+        pause_algorithm()
 
         per_agent_val_metrics: dict[str, dict[str, float]] = {}
         per_agent_val_samples: dict[str, int] = {}
@@ -577,6 +589,7 @@ def execute_run(
                 "cumulative_communication_bytes": budget_controller.counters.communication_bytes,
                 "cumulative_optimizer_steps": cumulative_optimizer_steps["value"],
                 "cumulative_training_samples": budget_controller.counters.training_examples,
+                "algorithm_energy_joules": algorithm_energy.joules,
             }
         )
         sample_resource_row(
@@ -585,7 +598,7 @@ def execute_run(
             activity_scope="instrumentation",
             consensus_iteration=consensus_iteration,
         )
-        algo_clock.resume()
+        resume_algorithm()
         return checkpoint_id
 
     algo_info_applicable = algo_info.applicable_budgets
@@ -750,6 +763,7 @@ def execute_run(
             checkpoint_id = None
 
         if newly_crossed and checkpoint_id is not None:
+            pause_algorithm()
             for owner_id, model in models.items():
                 for kind in newly_crossed:
                     checkpoint_manager.record_budget_checkpoint(
@@ -763,7 +777,9 @@ def execute_run(
                         local_round=local_round,
                         consensus_iteration=consensus_iteration,
                     )
+            resume_algorithm()
 
+    algorithm_energy.resume()
     algo_clock.start()
     try:
         initial_models = dict(algorithm.agent_models())
@@ -791,6 +807,7 @@ def execute_run(
             checkpoint_worthy=True,
             models=final_models,
         )
+        pause_algorithm()  # for good: only artifacts are left to write
         for owner_id, model in final_models.items():
             checkpoint_manager.record_last(
                 owner_id=owner_id,
