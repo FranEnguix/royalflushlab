@@ -31,7 +31,8 @@ dependencies = [
     "ucimlrepo>=0.0.7",
     "networkx>=3.4",
     "pyvis>=0.3.2",
-    "codecarbon>=2.8",
+    "codecarbon>=3.0",
+    "zeus-apple-silicon>=1.1; sys_platform == 'darwin' and platform_machine == 'arm64'",
     "psutil>=6.1",
 ]
 
@@ -103,6 +104,7 @@ module = [
     "networkx.*",
     "pyvis.*",
     "codecarbon.*",
+    "zeus_apple_silicon.*",
     "ucimlrepo.*",
     "sklearn.*",
     "scipy.*",

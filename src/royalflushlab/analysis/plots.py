@@ -647,35 +647,6 @@ def plot_message_composition(
     _write_figure(figure, output_path)
 
 
-def plot_energy_and_emissions(
-    runs_by_algorithm: dict[str, list[RunSummary]], *, output_path: Path
-) -> None:
-    """Whole-run cumulative energy/emissions (``codecarbon`` reports one
-    total per run, not a time series), so unlike the trajectory and
-    resource-usage plots this is never scoped to a specific budget's
-    reached-checkpoint -- the same values are reported regardless of which
-    budget folder this is written under.
-    """
-    figure = go.Figure()
-    algos = sorted(runs_by_algorithm)
-    algo_labels = [display_name_for_algorithm(a) for a in algos]
-    energy = [
-        sum((s.energy_kwh or 0.0) for s in runs_by_algorithm[a]) / max(len(runs_by_algorithm[a]), 1)
-        for a in algos
-    ]
-    emissions = [
-        sum((s.emissions_kgco2eq or 0.0) for s in runs_by_algorithm[a])
-        / max(len(runs_by_algorithm[a]), 1)
-        for a in algos
-    ]
-    figure.add_trace(go.Bar(x=algo_labels, y=energy, name="Mean energy (kWh)"))
-    figure.add_trace(go.Bar(x=algo_labels, y=emissions, name="Mean CO2eq (kg)"))
-    figure.update_layout(
-        barmode="group", title="Energy and carbon-equivalent emissions", template="plotly_white"
-    )
-    _write_figure(figure, output_path)
-
-
 def plot_confusion_matrix_heatmap(
     run_dir: Path, *, checkpoint_id: str, model_owner_id: str, output_path: Path
 ) -> None:

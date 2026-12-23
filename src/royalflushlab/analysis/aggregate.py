@@ -21,6 +21,7 @@ from pathlib import Path
 import pandas as pd
 
 from royalflushlab.analysis.csv_reader import read_csv
+from royalflushlab.analysis.run_energy import read_run_energy
 from royalflushlab.analysis.trajectories import BUDGET_X_FIELD
 from royalflushlab.artifacts.checkpoints import CHECKPOINT_KIND_BY_BUDGET
 from royalflushlab.evaluation.metrics import POOLED_VALIDATION_SPLIT
@@ -48,8 +49,11 @@ class RunSummary:
     max_process_rss_bytes: float | None
     max_gpu_memory_allocated_bytes: float | None
     max_gpu_memory_reserved_bytes: float | None
-    energy_kwh: float | None
-    emissions_kgco2eq: float | None
+    energy_joules: float | None = None
+    energy_source: str | None = None
+    """How energy was obtained; values from different sources are not comparable."""
+    emissions_mg: float | None = None
+    carbon_intensity_g_per_kwh: float | None = None
     coalition_sizes: dict[str, list[tuple[int, int]]] = field(default_factory=dict)
     """agent_id -> list of (intra_size, out_size) snapshots, coalition algorithms only."""
     pooled_validation_metrics: dict[str, float] = field(default_factory=dict)
@@ -225,14 +229,7 @@ def load_run_summary(run_dir: Path, *, seed: int, algorithm_name: str) -> RunSum
         if resource_metrics["gpu_memory_reserved_bytes"].notna().any():
             max_gpu_reserved = float(resource_metrics["gpu_memory_reserved_bytes"].max())
 
-    computer_metrics = read_csv(run_dir / "common" / "computer_metrics.csv")
-    energy_kwh = emissions_kgco2eq = None
-    if not computer_metrics.empty:
-        row = computer_metrics.iloc[0]
-        if pd.notna(row.get("energy_kwh")):
-            energy_kwh = float(row["energy_kwh"])
-        if pd.notna(row.get("emissions_kgco2eq")):
-            emissions_kgco2eq = float(row["emissions_kgco2eq"])
+    energy = read_run_energy(run_dir)
 
     coalition_sizes: dict[str, list[tuple[int, int]]] = {}
     coalitions_path = run_dir / "coalition" / "coalitions.csv"
@@ -266,8 +263,10 @@ def load_run_summary(run_dir: Path, *, seed: int, algorithm_name: str) -> RunSum
         max_process_rss_bytes=max_rss,
         max_gpu_memory_allocated_bytes=max_gpu_alloc,
         max_gpu_memory_reserved_bytes=max_gpu_reserved,
-        energy_kwh=energy_kwh,
-        emissions_kgco2eq=emissions_kgco2eq,
+        energy_joules=energy.joules,
+        energy_source=energy.source,
+        emissions_mg=energy.emissions_mg,
+        carbon_intensity_g_per_kwh=energy.carbon_intensity_g_per_kwh,
         coalition_sizes=coalition_sizes,
     )
 
@@ -302,10 +301,10 @@ def load_budget_run_summary(
     both available per-checkpoint; ``training_time_seconds`` has no
     per-checkpoint snapshot anywhere in the artifacts (it is accumulated in
     a single process-wide counter read only once, at the very end of the
-    run) and is left ``None`` rather than approximated. ``energy_kwh``/
-    ``emissions_kgco2eq`` stay whole-run, matching the documented
-    limitation of :func:`royalflushlab.analysis.plots.plot_energy_and_emissions`
-    (codecarbon has no time series).
+    run) and is left ``None`` rather than approximated. ``energy_joules``/
+    ``emissions_mg`` stay whole-run, matching the documented
+    limitation of :func:`royalflushlab.analysis.energy_plots.plot_energy_and_emissions`
+    (one total is recorded per run).
     """
     manifest = read_csv(run_dir / "checkpoints" / "checkpoint_manifest.csv")
     checkpoint_id = _reached_checkpoint_id(manifest, budget_name=budget_name)
@@ -401,14 +400,7 @@ def load_budget_run_summary(
         run_dir, cutoff_algorithm_elapsed_seconds=cutoff_algorithm_elapsed_seconds
     )
 
-    computer_metrics = read_csv(run_dir / "common" / "computer_metrics.csv")
-    energy_kwh = emissions_kgco2eq = None
-    if not computer_metrics.empty:
-        row = computer_metrics.iloc[0]
-        if pd.notna(row.get("energy_kwh")):
-            energy_kwh = float(row["energy_kwh"])
-        if pd.notna(row.get("emissions_kgco2eq")):
-            emissions_kgco2eq = float(row["emissions_kgco2eq"])
+    energy = read_run_energy(run_dir)
 
     coalition_sizes: dict[str, list[tuple[int, int]]] = {}
     coalitions_path = run_dir / "coalition" / "coalitions.csv"
@@ -445,8 +437,10 @@ def load_budget_run_summary(
         max_process_rss_bytes=resources.max_process_rss_bytes,
         max_gpu_memory_allocated_bytes=resources.max_gpu_memory_allocated_bytes,
         max_gpu_memory_reserved_bytes=resources.max_gpu_memory_reserved_bytes,
-        energy_kwh=energy_kwh,
-        emissions_kgco2eq=emissions_kgco2eq,
+        energy_joules=energy.joules,
+        energy_source=energy.source,
+        emissions_mg=energy.emissions_mg,
+        carbon_intensity_g_per_kwh=energy.carbon_intensity_g_per_kwh,
         coalition_sizes=coalition_sizes,
         pooled_validation_metrics=pooled_validation_metrics,
         test_metrics_at_budget=test_metrics_at_budget,

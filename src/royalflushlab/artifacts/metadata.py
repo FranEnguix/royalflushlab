@@ -48,6 +48,7 @@ def collect_metadata_rows(
     add("runtime", "pandas_version", _package_version("pandas"))
     add("runtime", "scikit_learn_version", _package_version("scikit-learn"))
     add("runtime", "codecarbon_version", _package_version("codecarbon"))
+    add("runtime", "zeus_apple_silicon_version", _package_version("zeus-apple-silicon"))
     add("runtime", "psutil_version", _package_version("psutil"))
 
     add("hardware", "cpu_count", psutil.cpu_count(logical=True))

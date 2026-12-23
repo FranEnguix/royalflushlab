@@ -114,7 +114,7 @@ def _plot_usage_panels(
     }
     drawn_panels: list[tuple[str, list[go.Bar]]] = []
     for panel_title, traces in panels:
-        bars = [bar for trace in traces if (bar := _seed_mean_bar(usages_by_algo, trace))]
+        bars = [bar for trace in traces if (bar := _usage_bar(usages_by_algo, trace))]
         if bars:
             drawn_panels.append((panel_title, bars))
     if not drawn_panels:
@@ -135,7 +135,7 @@ def _plot_usage_panels(
     _write_figure(figure, output_path)
 
 
-def _seed_mean_bar(usages_by_algo: dict[str, list[ResourceUsage]], trace: Trace) -> go.Bar | None:
+def _usage_bar(usages_by_algo: dict[str, list[ResourceUsage]], trace: Trace) -> go.Bar | None:
     name, field, divisor = trace
     values_by_algo = {
         algo_name: [
@@ -143,6 +143,11 @@ def _seed_mean_bar(usages_by_algo: dict[str, list[ResourceUsage]], trace: Trace)
         ]
         for algo_name, usages in usages_by_algo.items()
     }
+    return seed_mean_bar(name, values_by_algo)
+
+
+def seed_mean_bar(name: str, values_by_algo: dict[str, list[float]]) -> go.Bar | None:
+    """Mean ± SD bars from one value per seed; ``None`` without any value."""
     if not any(values_by_algo.values()):
         return None
     # NaN in a float array, because plotly draws None as an SD of zero.

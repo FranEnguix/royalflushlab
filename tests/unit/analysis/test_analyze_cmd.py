@@ -109,7 +109,8 @@ def test_run_analyze_produces_by_budget_group_layout_and_cross_distribution_summ
     assert (training_examples_dir / "baselines").is_dir()
     assert not (training_examples_dir / "cowl_family").exists()
     assert not (training_examples_dir / "col_vs_cowl").exists()
-    assert (training_examples_dir / "co2eq").is_dir()
+    # These runs recorded no energy, so there is no plot of misleading zeros.
+    assert not (training_examples_dir / "co2eq").exists()
     assert (training_examples_dir / "resources").is_dir()
 
     # communication_bytes excludes "local" entirely, so baselines drops to a

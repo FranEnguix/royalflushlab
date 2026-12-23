@@ -33,6 +33,11 @@ runtime:
   device: auto       # auto (cuda, else mps, else cpu), cpu, cuda, or mps (Apple GPU)
   base_seed: 42
   runs: 5            # run seeds: 42, 43, 44, 45, 46
+  # Grams of CO2-equivalent per kWh of the electricity you use. CO2 is the
+  # run's energy times this value. 458 is the 2025 world average (Ember, Global
+  # Electricity Review 2026): replace it with your country's value and cite its
+  # source. Without this field, energy is recorded but CO2 is not.
+  carbon_intensity_g_per_kwh: 458
 
 grid:
   # A workload is an atomic, validated dataset/model pair. Add another list

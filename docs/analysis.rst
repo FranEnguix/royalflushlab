@@ -58,7 +58,7 @@ addressable checkpoint exists -- up to that checkpoint, more robust than
 a single point-in-time snapshot; cumulative/resource fields (message
 count, bytes, wall/algorithm time, peak RAM/GPU) are the value *at* that
 checkpoint, since averaging a monotonic counter over time isn't
-meaningful. Energy/CO2 stay whole-run (codecarbon has no time series).
+meaningful. Energy/CO2 stay whole-run (one total is recorded per run).
 
 Statistics
 --------------
@@ -321,7 +321,11 @@ plot, both built from budget-anchored summaries, plus:
   be scoped to a budget's cutoff; it is included in every budget's
   folder for structural consistency, showing the same whole-run values
   regardless of which budget folder it appears under (see
-  ``royalflushlab.analysis.plots.plot_energy_and_emissions``).
+  ``royalflushlab.analysis.energy_plots.plot_energy_and_emissions``). Energy
+  (J) and CO2eq (mg) have one panel each, as mean ± SD across seeds. If a
+  cell's runs obtained energy in different ways, or used different carbon
+  intensities, ``analyze`` prints a warning and leaves the affected values out
+  of the plot and the table.
 - ``resources`` -- CPU/RAM/GPU usage up to the moment each run reached
   this budget, converting the budget's cutoff into an equivalent
   ``algorithm_elapsed_seconds`` value (the column ``resource_metrics.csv``

@@ -104,9 +104,15 @@ Per-run files (``run_seed{seed}/common/``)
 
 ``computer_metrics.csv``
    One row per run: wall-clock duration, energy (CPU/GPU/RAM/total), and
-   carbon-equivalent emissions from codecarbon, with a ``tracking_status``
+   carbon-equivalent emissions, with a ``tracking_status``
    of ``completed``, ``disabled``, ``unavailable``, or ``failed`` (a
-   tracker failure never fails the run itself).
+   tracker failure never fails the run itself). ``energy_source`` says how
+   energy was obtained: ``apple_counters`` (hardware counters of an Apple
+   silicon chip), or ``codecarbon:`` followed by the method CodeCarbon used
+   for each part, such as ``CPU=cpu_load`` for an estimate. Emissions are
+   ``energy_kwh * carbon_intensity_g_per_kwh / 1000``, in kg, with the
+   intensity from the grid's ``runtime`` section; without that field they
+   are empty.
 
 ``confusion_matrices.csv``
    Sparse diagnostic snapshots -- one global-test matrix per unique

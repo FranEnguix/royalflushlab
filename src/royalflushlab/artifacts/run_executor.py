@@ -862,7 +862,10 @@ def execute_run(
             },
         )
     finally:
-        carbon_result = computer_metrics_artifacts.stop_carbon_tracking(carbon_handle)
+        carbon_result = computer_metrics_artifacts.stop_carbon_tracking(
+            carbon_handle,
+            carbon_intensity_g_per_kwh=experiment.runtime.carbon_intensity_g_per_kwh,
+        )
         computer_metrics_artifacts.write_computer_metrics_csv(
             common_dir / "computer_metrics.csv", run_id, carbon_result
         )

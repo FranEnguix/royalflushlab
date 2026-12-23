@@ -293,8 +293,6 @@ def _summary(f1_macro: float | None = 0.5) -> RunSummary:
         max_process_rss_bytes=None,
         max_gpu_memory_allocated_bytes=None,
         max_gpu_memory_reserved_bytes=None,
-        energy_kwh=None,
-        emissions_kgco2eq=None,
     )
 
 

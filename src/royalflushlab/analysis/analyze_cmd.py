@@ -28,7 +28,7 @@ Output layout:
   families together, no baselines), ``baselines``
   (``local``/``centralized``/``fedavg``/``fedprox``), ``co2eq`` (whole-run
   energy/emissions, not budget-scoped -- see
-  :func:`royalflushlab.analysis.plots.plot_energy_and_emissions`), and
+  :func:`royalflushlab.analysis.energy_plots.plot_energy_and_emissions`), and
   ``resources`` (RAM/GPU, budget-scoped). With ``--selection``, ``selected``
   is one more group: everything except the variants that were not chosen.
 - ``by_budget/{budget_name}/paired/``: seed-by-seed differences and tests
@@ -54,12 +54,15 @@ import typer
 
 from royalflushlab.analysis.aggregate import RunSummary, load_budget_run_summary, load_run_summary
 from royalflushlab.analysis.comparison_cell import cell_label, group_by_study, study_label
+from royalflushlab.analysis.energy_plots import (
+    plot_energy_and_emissions,
+    without_incomparable_energy,
+)
 from royalflushlab.analysis.manifest import write_manifest
 from royalflushlab.analysis.paired import write_paired_comparisons
 from royalflushlab.analysis.plots import (
     plot_coalition_evolution,
     plot_confusion_matrix_heatmap,
-    plot_energy_and_emissions,
     plot_final_results_grouped,
     plot_learning_curves_by_distribution,
     plot_message_composition,
@@ -446,7 +449,11 @@ def _write_by_budget_cell_plots(
         )
         # Shared across every group below (a group's own subset is just a
         # dict-filter of this), so each run's artifacts are read once.
-        applicable_budget_runs = _budget_anchored_runs(applicable, budget_name=budget_name)
+        applicable_budget_runs, energy_warnings = without_incomparable_energy(
+            _budget_anchored_runs(applicable, budget_name=budget_name)
+        )
+        for message in energy_warnings:
+            typer.echo(f"Warning: {label}, {budget_name}: {message}.", err=True)
 
         for group_name, group_spec in groups.items():
             group_records = _group_members(group_name, group_spec, applicable)
@@ -515,7 +522,8 @@ def _write_by_budget_cell_plots(
 
         co2_path = budget_dir / "co2eq" / f"{label}__co2eq__energy_emissions.png"
         plot_energy_and_emissions(applicable_budget_runs, output_path=co2_path)
-        written_plots.append(str(co2_path))
+        if co2_path.exists():
+            written_plots.append(str(co2_path))
 
         resources_path = budget_dir / "resources" / f"{label}__resources__resource_usage.png"
         plot_resource_usage_up_to_budget(

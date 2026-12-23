@@ -30,8 +30,6 @@ def _run_summary(coalition_sizes: dict[str, list[tuple[int, int]]]) -> RunSummar
         max_process_rss_bytes=None,
         max_gpu_memory_allocated_bytes=None,
         max_gpu_memory_reserved_bytes=None,
-        energy_kwh=None,
-        emissions_kgco2eq=None,
         coalition_sizes=coalition_sizes,
     )
 

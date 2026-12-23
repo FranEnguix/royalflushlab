@@ -38,12 +38,20 @@ Timing and reproducibility
   ``torch.use_deterministic_algorithms``, ``cudnn.deterministic``, or
   ``CUBLAS_WORKSPACE_CONFIG`` pinning), so repeated GPU runs of one seed can
   also differ slightly.
-- Energy on Apple silicon is an estimate unless CodeCarbon can run
-  ``powermetrics``, which needs administrator rights. Without it, CodeCarbon
-  records a GPU energy of 0 and estimates CPU and RAM energy from load and
-  memory size. The total can be too high or too low, so do not use it to
-  compare devices. GPU utilization is not recorded either: PyTorch does not
-  report it for Apple GPUs.
+- Energy covers the CPU, GPU, and memory of the whole machine, so other
+  running programs are included, and the screen, storage, and power supply are
+  not. On an Apple silicon Mac it is read from hardware counters. On other
+  machines CodeCarbon reads the GPU energy counter of every NVIDIA GPU it can
+  see, always estimates memory, and estimates the CPU unless the machine lets
+  it read the CPU's counters. ``energy_source`` records the method.
+- Energy is measured over the whole run, including metric evaluation and
+  other instrumentation, which ``algorithm_time_seconds`` excludes. An
+  algorithm that is evaluated more often therefore shows more energy than its
+  own work needed.
+- CO2 uses one fixed carbon intensity for the whole study, not the
+  electricity mix at the time of the run.
+- GPU utilization is not recorded on Apple GPUs, because PyTorch does not
+  report it.
 - ``algorithm_time_seconds`` is a real, hardware-dependent pausable
   duration. Two runs with the same seed on different machines (or under
   different load) can legitimately complete a different number of

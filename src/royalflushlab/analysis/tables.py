@@ -225,8 +225,8 @@ def runtime_sustainability_table(
             _values(summaries, lambda s: s.max_process_rss_bytes),
             _values(summaries, lambda s: s.max_gpu_memory_allocated_bytes),
             _values(summaries, lambda s: s.max_gpu_memory_reserved_bytes),
-            _values(summaries, lambda s: s.energy_kwh),
-            _values(summaries, lambda s: s.emissions_kgco2eq),
+            _values(summaries, lambda s: s.energy_joules),
+            _values(summaries, lambda s: s.emissions_mg),
         ]
         row = [_escaped_display_name(algo_name)]
         for values in fields:
@@ -247,10 +247,10 @@ def runtime_sustainability_table(
             "Instrumentation (s)",
             "Training time (s)",
             "Max RSS (bytes)",
-            "Max CUDA alloc. (bytes)",
-            "Max CUDA reserved (bytes)",
-            "Energy (kWh)",
-            "CO2eq (kg)",
+            "Max GPU alloc. (bytes)",
+            "Max GPU reserved (bytes)",
+            "Energy (J)",
+            "CO2eq (mg)",
         ],
         rows=rows,
     )

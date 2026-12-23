@@ -210,8 +210,8 @@ exactly six/four physical files.
 ## 14. Client for CO2 tracking failures
 
 `computer_metrics.csv.tracking_status` already has documented values
-`completed, disabled, unavailable, failed`. Resolution: `codecarbon`
-failures are caught narrowly (import/init/measurement errors only) and
+`completed, disabled, unavailable, failed`. Resolution: energy meter
+failures are caught narrowly (import/init/measurement errors only), logged, and
 mapped to `unavailable`/`failed`; this is documented, schema-sanctioned
 behavior, not a broad exception-swallowing violation of the no-hidden-
 failure rule.
