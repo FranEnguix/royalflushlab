@@ -44,6 +44,7 @@ from royalflushlab.topology.naming import internal_id
 from royalflushlab.topology.resolve import resolve_topology_graph
 from royalflushlab.training import timing as training_timing
 from royalflushlab.training.optim import build_loss
+from royalflushlab.training.warmup import warm_up
 
 EPSILON_FAMILY = {
     "col",
@@ -259,6 +260,24 @@ def execute_run(
             graphs_dir=graphs_dir,
         )
 
+    # Everything above and in this block happens before measuring starts: the
+    # warmup, then the energy tracker (whose startup is slow), then the memory
+    # level that the algorithm's own models and state are compared against.
+    warm_up(experiment, dataset_bundle, run_seed=seed, device=device)
+    run_dir.mkdir(parents=True, exist_ok=True)
+    carbon_handle = computer_metrics_artifacts.start_carbon_tracking(
+        output_dir=run_dir, enabled=enable_carbon_tracking
+    )
+    start_resource_row = {
+        "run_id": run_id,
+        "record_type": "run_start",
+        "activity_scope": "instrumentation",
+        "sampled_at_utc": _now(),
+        "algorithm_elapsed_seconds": 0.0,
+        "wall_time_seconds": wall_clock.elapsed(),
+        **resource_metrics_artifacts.sample_resources(process, device=device),
+    }
+
     algorithm = _build_algorithm(
         experiment=experiment,
         agent_ids=agent_ids,
@@ -281,7 +300,7 @@ def execute_run(
     loss_fn = build_loss(experiment.training)
 
     timings_rows: list[dict[str, Any]] = []
-    resource_rows: list[dict[str, Any]] = []
+    resource_rows: list[dict[str, Any]] = [start_resource_row]
     agent_metric_rows: list[dict[str, Any]] = []
     global_metric_rows: list[dict[str, Any]] = []
     confusion_rows: list[dict[str, Any]] = []
@@ -528,7 +547,6 @@ def execute_run(
     budget_controller = BudgetController(
         targets=experiment.budgets, applicable_budgets=algo_info_applicable, clock=algo_clock
     )
-    algo_clock.start()
 
     # Independent of the training_examples budget counter below: this tracks
     # actual optimizer.step() calls purely as a diagnostic (one "step" means
@@ -701,10 +719,7 @@ def execute_run(
                         consensus_iteration=consensus_iteration,
                     )
 
-    run_dir.mkdir(parents=True, exist_ok=True)
-    carbon_handle = computer_metrics_artifacts.start_carbon_tracking(
-        output_dir=run_dir, enabled=enable_carbon_tracking
-    )
+    algo_clock.start()
     try:
         initial_models = dict(algorithm.agent_models())
         do_evaluation(

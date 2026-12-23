@@ -107,6 +107,10 @@ Comparability constraints
   across runs sharing the same machine class, device policy, package
   environment, resource-monitoring policy, and carbon-tracking
   configuration.
+- Time and memory values are also not comparable with results that lack a
+  ``run_start`` row in ``resource_metrics.csv``. Those runs shared one
+  process, had no warmup, and counted energy tracker startup as algorithm
+  time.
 - A confusion-matrix-based metric must never be recomputed as a
   replacement for the authoritative ``agent_metrics.csv``/
   ``global_metrics.csv`` scalar values -- pooling agent confusion

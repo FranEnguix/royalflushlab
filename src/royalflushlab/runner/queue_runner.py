@@ -10,6 +10,9 @@ Lifecycle per queued experiment (design doc, "Run command details" table):
 - cancelled/interrupted (``KeyboardInterrupt``): runtime directory moved to
   ``error/{experiment_uuid7}/``; the queue file is **kept** so it runs again
   on the next ``run``/``start``.
+
+Each run seed executes in its own process (see
+:mod:`royalflushlab.runner.seed_process`), one at a time.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ from royalflushlab.artifacts.classes import write_classes_csv
 from royalflushlab.artifacts.metadata import write_metadata_csv
 from royalflushlab.artifacts.run_executor import execute_run
 from royalflushlab.config.schemas.experiment import ConcreteExperiment
+from royalflushlab.runner.seed_process import run_in_new_process
 from royalflushlab.runner.status import write_failure, write_status
 
 
@@ -75,7 +79,9 @@ def _run_one(
         classes = None
         for seed in experiment.runtime.seeds():
             run_dir = runtime_dir / f"run_seed{seed}"
-            classes = execute_run(experiment, seed=seed, run_dir=run_dir, graphs_dir=graphs)
+            classes = run_in_new_process(
+                execute_run, experiment, seed=seed, run_dir=run_dir, graphs_dir=graphs
+            )
 
         assert classes is not None
         write_classes_csv(runtime_dir / "classes.csv", classes)

@@ -115,3 +115,4 @@ ignore_missing_imports = true
 minversion = "8.0"
 addopts = "-ra"
 testpaths = ["tests"]
+markers = ["real_process: run seeds in real child processes"]

@@ -48,6 +48,8 @@ Two independent clocks run for every experiment:
 - **Wall-time** (``wall_time_seconds``): a continuously running clock
   covering true end-to-end execution, including that same instrumentation
   overhead, resource sampling, and carbon tracking.
+  The process warmup and the startup of the energy tracker happen before
+  this clock starts.
 
 Because ``algorithm_time_seconds`` is measured against real wall-clock
 time, it is **hardware-dependent and not deterministically replayable**

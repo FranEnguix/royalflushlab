@@ -77,7 +77,10 @@ Per-run files (``run_seed{seed}/common/``)
 ``resource_metrics.csv``
    Process CPU/RSS/VMS and, where available, current-process CUDA and
    optional device-wide GPU fields, sampled at the same activity
-   boundaries as ``timings.csv`` (no background monitoring thread).
+   boundaries as ``timings.csv`` (no background monitoring thread). The
+   first row has ``record_type=run_start``: it is sampled after the
+   warmup and before the algorithm's models are built, and is the
+   starting level for memory comparisons.
    Maxima derived from this file are *maximum observed values at
    sampling boundaries*, not continuous peaks.
 
@@ -167,6 +170,6 @@ Output invariants
 - For each topology-based run, ``neighbors.csv`` has one
   ``change_type=initial`` row per agent and later rows only on genuine
   change.
-- Every ``resource_metrics.csv`` row corresponds to a ``timings.csv``
+- Every ``resource_metrics.csv`` row after ``run_start`` corresponds to a ``timings.csv``
   activity boundary with matching run and activity coordinates.
 - Every result table has the ``.csv`` extension and is uncompressed.

@@ -49,6 +49,10 @@ looked up in / written to ``--graphs`` (default ``graphs/``).
 ``--stop-on-failure`` halts the queue after the first failed experiment
 instead of continuing to the next one.
 
+Each run seed executes in its own new process, one at a time, so memory and
+CPU measurements do not depend on what ran before. A short warmup on a
+throwaway model comes before the measurements and does not change results.
+
 ``rfl start``
 -------------
 
