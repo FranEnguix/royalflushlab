@@ -258,6 +258,11 @@ owner. `centralized` and `server` validation data has no single owning
 agent (see item 18), so their validation rows also use
 `evaluation_scope=global`.
 
+An agent-owned model is also scored on every agent's validation data together
+(`split=validation_pooled`, `evaluation_scope=global`). Its own partition
+follows that agent's label skew, so it cannot rank algorithms by how well they
+generalize. The best-checkpoint policy still uses `split=validation`.
+
 ## 18. Validation data for `centralized` and `server` (FedAvg/FedProx) owners
 
 Per-agent validation splits exist naturally for agent-owned models, but

@@ -40,6 +40,7 @@ from royalflushlab.data.base import ClassInfo
 from royalflushlab.data.loader import DEFAULT_DATA_ROOT, load_dataset_bundle
 from royalflushlab.data.partition import AgentSplit, partition_agents
 from royalflushlab.evaluation.evaluator import evaluate_model
+from royalflushlab.evaluation.metrics import POOLED_VALIDATION_SPLIT
 from royalflushlab.registries.algorithms import aggregation_kind_for_algorithm, get_algorithm_info
 from royalflushlab.topology.naming import internal_id
 from royalflushlab.topology.resolve import resolve_topology_graph
@@ -245,6 +246,15 @@ def execute_run(
                 dataset_bundle.train_labels[split.validation_indices],
             )
 
+    # Every agent's validation partition together: the server's validation set,
+    # and the common set that agent-owned models are also scored on.
+    pooled_val_data: tuple[torch.Tensor, torch.Tensor] | None = None
+    if agent_val_data:
+        pooled_val_data = (
+            torch.cat([agent_val_data[a][0] for a in agent_ids]),
+            torch.cat([agent_val_data[a][1] for a in agent_ids]),
+        )
+
     graph = None
     if experiment.topology is not None:
         graph = resolve_topology_graph(
@@ -322,9 +332,8 @@ def execute_run(
             assert centralized_val_data is not None
             return centralized_val_data[0], centralized_val_data[1], "global", None
         if owner_id == "server":
-            features = torch.cat([agent_val_data[a][0] for a in agent_ids])
-            labels = torch.cat([agent_val_data[a][1] for a in agent_ids])
-            return features, labels, "global", None
+            assert pooled_val_data is not None
+            return pooled_val_data[0], pooled_val_data[1], "global", None
         raise ValueError(f"No validation data for owner '{owner_id}'.")  # pragma: no cover
 
     def sample_resource_row(
@@ -368,6 +377,8 @@ def execute_run(
 
         per_agent_val_metrics: dict[str, dict[str, float]] = {}
         per_agent_val_samples: dict[str, int] = {}
+        per_agent_pooled_val_metrics: dict[str, dict[str, float]] = {}
+        per_agent_pooled_val_samples: dict[str, int] = {}
         per_agent_test_metrics: dict[str, dict[str, float]] = {}
         per_agent_test_samples: dict[str, int] = {}
 
@@ -401,6 +412,35 @@ def execute_run(
             )
             per_agent_val_metrics[owner_id] = v_result.metrics
             per_agent_val_samples[owner_id] = v_result.num_samples
+
+            if owner_id in agent_val_data:
+                assert pooled_val_data is not None
+                p_result = evaluate_model(
+                    model,
+                    features=pooled_val_data[0],
+                    labels=pooled_val_data[1],
+                    class_ids=class_ids,
+                    loss_fn=loss_fn,
+                    device=device,
+                )
+                agent_metric_rows.extend(
+                    agent_metrics_artifacts.build_agent_metric_rows(
+                        run_id=run_id,
+                        checkpoint_id=checkpoint_id,
+                        evaluated_at_utc=evaluated_at,
+                        global_round=global_round,
+                        local_round=local_round,
+                        consensus_iteration=consensus_iteration,
+                        owner_id=owner_id,
+                        split=POOLED_VALIDATION_SPLIT,
+                        metrics=p_result.metrics,
+                        num_samples=p_result.num_samples,
+                        evaluation_scope="global",
+                        evaluation_agent_id=None,
+                    )
+                )
+                per_agent_pooled_val_metrics[owner_id] = p_result.metrics
+                per_agent_pooled_val_samples[owner_id] = p_result.num_samples
 
             t_result = evaluate_model(
                 model,
@@ -491,6 +531,17 @@ def execute_run(
                     split="validation",
                     per_agent_metrics=per_agent_val_metrics,
                     per_agent_num_samples=per_agent_val_samples,
+                )
+            )
+            global_metric_rows.extend(
+                global_metrics_artifacts.build_agent_aggregate_global_rows(
+                    run_id=run_id,
+                    checkpoint_id=checkpoint_id,
+                    evaluated_at_utc=evaluated_at,
+                    global_round=global_round,
+                    split=POOLED_VALIDATION_SPLIT,
+                    per_agent_metrics=per_agent_pooled_val_metrics,
+                    per_agent_num_samples=per_agent_pooled_val_samples,
                 )
             )
             global_metric_rows.extend(

@@ -14,6 +14,10 @@ from collections.abc import Sequence
 import numpy as np
 from sklearn.metrics import accuracy_score, precision_recall_fscore_support
 
+POOLED_VALIDATION_SPLIT = "validation_pooled"
+"""``split`` value for an agent-owned model scored on every agent's validation
+data together, where ``validation`` is that agent's own partition only."""
+
 METRIC_NAMES: tuple[str, ...] = (
     "loss",
     "accuracy",

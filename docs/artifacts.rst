@@ -99,6 +99,8 @@ Per-run files (``run_seed{seed}/common/``)
    Every row joins back to a ``timings.csv`` evaluation row via
    ``run_id`` + ``checkpoint_id``, and ``evaluated_at_utc`` always equals
    that row's ``finished_at_utc``.
+   ``split`` is ``test``, ``validation`` (an agent's own partition), or, for
+   agent-owned models, ``validation_pooled`` (every agent's validation data).
 
 ``computer_metrics.csv``
    One row per run: wall-clock duration, energy (CPU/GPU/RAM/total), and
