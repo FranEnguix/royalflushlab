@@ -2,7 +2,14 @@ from __future__ import annotations
 
 import pytest
 
-from royalflushlab.analysis.statistics import bootstrap_ci, paired_differences, summarize
+from royalflushlab.analysis.statistics import (
+    bootstrap_ci,
+    holm_adjust,
+    paired_differences,
+    paired_wilcoxon,
+    rank_biserial,
+    summarize,
+)
 
 
 def test_summarize_matches_hand_calculation() -> None:
@@ -66,3 +73,30 @@ def test_paired_differences_only_shared_seeds() -> None:
 
 def test_paired_differences_empty_when_no_shared_seeds() -> None:
     assert paired_differences({1: 0.1}, {2: 0.2}) == {}
+
+
+@pytest.mark.parametrize(("n", "expected"), [(5, 0.0625), (6, 0.03125), (10, 0.001953125)])
+def test_wilcoxon_is_exact_when_every_seed_agrees(n: int, expected: float) -> None:
+    differences = [0.01 * (i + 1) for i in range(n)]
+    assert paired_wilcoxon(differences) == pytest.approx(expected)
+
+
+def test_wilcoxon_stays_exact_with_tied_differences() -> None:
+    assert paired_wilcoxon([0.1] * 6) == pytest.approx(2 / 2**6)
+
+
+def test_wilcoxon_ignores_floating_point_noise_and_zeros() -> None:
+    assert paired_wilcoxon([0.0, 1e-17, -1e-17]) == 1.0
+    assert paired_wilcoxon([0.0, 0.1, 0.2, 0.3]) == paired_wilcoxon([0.1, 0.2, 0.3])
+
+
+def test_rank_biserial_matches_hand_calculation() -> None:
+    # Ranks 1, 2, 3 with signs +, -, +: (1 - 2 + 3) / 6.
+    assert rank_biserial([0.1, -0.2, 0.3]) == pytest.approx(1 / 3)
+    assert rank_biserial([0.0, 0.0]) == 0.0
+
+
+def test_holm_matches_hand_calculation() -> None:
+    assert holm_adjust([0.04, 0.01, 0.03]) == pytest.approx([0.06, 0.03, 0.06])
+    assert holm_adjust([0.9, 0.8]) == [1.0, 1.0]
+    assert holm_adjust([]) == []

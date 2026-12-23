@@ -85,9 +85,10 @@ Statistics
 --------------
 
 - ``analyze`` reports descriptive statistics (mean, SD, median,
-  percentile-bootstrap CI, paired differences) but performs **no
-  automatic null-hypothesis testing or multiple-comparison correction**.
-  That is deferred to a later statistical-analysis extension.
+  percentile-bootstrap CI). Null-hypothesis tests run only for the paired
+  comparisons requested with ``--reference`` or ``--selection``, and the Holm
+  correction covers one table at a time, not every budget, metric, and
+  comparison cell together.
 - The bootstrap CI is computed over run-level values only (never agents
   or checkpoints), so its precision is bounded by the number of run
   seeds actually configured -- very small seed counts (as in a smoke

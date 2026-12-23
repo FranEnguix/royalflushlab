@@ -23,6 +23,7 @@ import pandas as pd
 from royalflushlab.analysis.csv_reader import read_csv
 from royalflushlab.analysis.trajectories import BUDGET_X_FIELD
 from royalflushlab.artifacts.checkpoints import CHECKPOINT_KIND_BY_BUDGET
+from royalflushlab.evaluation.metrics import POOLED_VALIDATION_SPLIT
 from royalflushlab.registries.algorithms import aggregation_kind_for_algorithm
 
 
@@ -51,6 +52,10 @@ class RunSummary:
     emissions_kgco2eq: float | None
     coalition_sizes: dict[str, list[tuple[int, int]]] = field(default_factory=dict)
     """agent_id -> list of (intra_size, out_size) snapshots, coalition algorithms only."""
+    pooled_validation_metrics: dict[str, float] = field(default_factory=dict)
+    """Agent-owned models only; empty for results recorded without it."""
+    test_metrics_at_budget: dict[str, float] = field(default_factory=dict)
+    """Test metrics at the budget-reached checkpoint alone, not averaged."""
 
 
 def _last_checkpoint_id(manifest: pd.DataFrame, run_dir: Path) -> str:
@@ -336,6 +341,16 @@ def load_budget_run_summary(
 
     test_metrics = _metric_mean_map("test", aggregation)
     validation_metrics = _metric_mean_map("validation", aggregation)
+    at_budget = global_metrics[
+        (global_metrics["checkpoint_id"] == checkpoint_id)
+        & (global_metrics["split"] == "test")
+        & (global_metrics["aggregation"] == aggregation)
+    ]
+    test_metrics_at_budget = {
+        str(name): float(value)
+        for name, value in zip(at_budget["metric_name"], at_budget["metric_value"], strict=True)
+    }
+    pooled_validation_metrics = _metric_mean_map(POOLED_VALIDATION_SPLIT, aggregation)
 
     agent_test_f1_macro: dict[str, float] = {}
     worst_agent = None
@@ -433,4 +448,6 @@ def load_budget_run_summary(
         energy_kwh=energy_kwh,
         emissions_kgco2eq=emissions_kgco2eq,
         coalition_sizes=coalition_sizes,
+        pooled_validation_metrics=pooled_validation_metrics,
+        test_metrics_at_budget=test_metrics_at_budget,
     )

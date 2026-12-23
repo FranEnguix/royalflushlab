@@ -29,7 +29,12 @@ Output layout:
   (``local``/``centralized``/``fedavg``/``fedprox``), ``co2eq`` (whole-run
   energy/emissions, not budget-scoped -- see
   :func:`royalflushlab.analysis.plots.plot_energy_and_emissions`), and
-  ``resources`` (RAM/GPU, budget-scoped).
+  ``resources`` (RAM/GPU, budget-scoped). With ``--selection``, ``selected``
+  is one more group: everything except the variants that were not chosen.
+- ``by_budget/{budget_name}/paired/``: seed-by-seed differences and tests
+  between each reference and the other algorithms (see
+  :mod:`royalflushlab.analysis.paired`), written only with ``--selection`` or
+  ``--reference``.
 - ``by_budget/{budget_name}/{group}/summary/``: cross-distribution views
   spanning every distribution swept within one "study" (a group of
   comparison cells sharing everything except ``data_distribution`` --
@@ -50,6 +55,7 @@ import typer
 from royalflushlab.analysis.aggregate import RunSummary, load_budget_run_summary, load_run_summary
 from royalflushlab.analysis.comparison_cell import cell_label, group_by_study, study_label
 from royalflushlab.analysis.manifest import write_manifest
+from royalflushlab.analysis.paired import write_paired_comparisons
 from royalflushlab.analysis.plots import (
     plot_coalition_evolution,
     plot_confusion_matrix_heatmap,
@@ -84,6 +90,12 @@ from royalflushlab.analysis.trajectories import (
     async_trajectory,
     budget_reached_x_values,
 )
+from royalflushlab.analysis.variant_selection import (
+    check_final_comparison,
+    final_comparison_members,
+    read_selection,
+)
+from royalflushlab.config.errors import ConfigValidationError
 from royalflushlab.registries.algorithms import (
     ALGORITHM_FAMILIES,
     ALL_BUDGETS,
@@ -156,13 +168,34 @@ def run_analyze(
     output_root: Path,
     analysis_seed: int,
     analysis_output: Path,
+    selection_path: Path | None = None,
+    references: tuple[str, ...] = (),
 ) -> None:
+    for reference in references:
+        get_algorithm_info(reference)  # raises ConfigValidationError if unknown
+    selection = read_selection(selection_path) if selection_path is not None else None
     records = scan_project(output_root, project)
     if not records:
         typer.echo(
             f"No successful experiments found for project '{project}' under '{output_root}'."
         )
         return
+
+    present = sorted({record.experiment.algorithm.name for record in records})
+    groups = dict(BUDGET_GROUPS)
+    paired_members = tuple(present)
+    if selection is not None:
+        check_final_comparison(selection, records)
+        paired_members = final_comparison_members(selection, present)
+        groups["selected"] = paired_members
+        chosen = [algorithm["name"] for algorithm in selection.selected.values()]
+        references = tuple(dict.fromkeys([*chosen, *references]))
+    for reference in references:
+        if reference not in paired_members:
+            raise ConfigValidationError(
+                f"Reference '{reference}' is not in this comparison; available: "
+                f"{list(paired_members)}."
+            )
 
     plots_dir = analysis_output / "plots"
     by_budget_dir = analysis_output / "by_budget"
@@ -202,6 +235,9 @@ def run_analyze(
                         by_budget_dir=by_budget_dir,
                         written_tables=written_tables,
                         written_plots=written_plots,
+                        groups=groups,
+                        references=references,
+                        paired_members=paired_members,
                     )
                     cell_labels.append(context.label)
                     contexts[context.distribution] = context
@@ -213,6 +249,7 @@ def run_analyze(
                         analysis_seed=analysis_seed,
                         by_budget_dir=by_budget_dir,
                         written_plots=written_plots,
+                        groups=groups,
                     )
                 )
     finally:
@@ -249,6 +286,9 @@ def _process_cell(
     by_budget_dir: Path,
     written_tables: list[str],
     written_plots: list[str],
+    groups: dict[str, tuple[str, ...] | None],
+    references: tuple[str, ...],
+    paired_members: tuple[str, ...],
 ) -> _CellContext:
     label = cell_label(cell_records)
     distribution = cell_records[0].experiment.data_distribution
@@ -259,6 +299,12 @@ def _process_cell(
     record_by_algorithm: dict[str, ExperimentRecord] = {
         record.experiment.algorithm.name: record for record in cell_records
     }
+    if len(record_by_algorithm) < len(cell_records):
+        typer.echo(
+            f"Warning: '{label}' has several experiments for the same algorithm (for example a "
+            "parameter sweep). Only the last one of each is analyzed.",
+            err=True,
+        )
 
     # Structural/diagnostic plots below are not a cross-algorithm quality
     # *comparison* (round duration, message composition, coalition
@@ -338,6 +384,9 @@ def _process_cell(
         analysis_seed=analysis_seed,
         written_tables=written_tables,
         written_plots=written_plots,
+        groups=groups,
+        references=references,
+        paired_members=paired_members,
     )
 
     return _CellContext(
@@ -378,6 +427,9 @@ def _write_by_budget_cell_plots(
     analysis_seed: int,
     written_tables: list[str],
     written_plots: list[str],
+    groups: dict[str, tuple[str, ...] | None],
+    references: tuple[str, ...],
+    paired_members: tuple[str, ...],
 ) -> None:
     for budget_name in ALL_BUDGETS:
         applicable = _applicable_algorithms(record_by_algorithm, budget_name=budget_name)
@@ -396,7 +448,7 @@ def _write_by_budget_cell_plots(
         # dict-filter of this), so each run's artifacts are read once.
         applicable_budget_runs = _budget_anchored_runs(applicable, budget_name=budget_name)
 
-        for group_name, group_spec in BUDGET_GROUPS.items():
+        for group_name, group_spec in groups.items():
             group_records = _group_members(group_name, group_spec, applicable)
             minimum_members = 1 if group_name == "global" else 2
             if len(group_records) < minimum_members:
@@ -449,6 +501,18 @@ def _write_by_budget_cell_plots(
                 if reached_path.exists():
                     written_plots.append(str(reached_path))
 
+        if references:
+            paired_tables, paired_plots = write_paired_comparisons(
+                label,
+                {a: runs for a, runs in applicable_budget_runs.items() if a in paired_members},
+                references=list(references),
+                budget_name=budget_name,
+                analysis_seed=analysis_seed,
+                output_dir=budget_dir / "paired",
+            )
+            written_tables.extend(paired_tables)
+            written_plots.extend(paired_plots)
+
         co2_path = budget_dir / "co2eq" / f"{label}__co2eq__energy_emissions.png"
         plot_energy_and_emissions(applicable_budget_runs, output_path=co2_path)
         written_plots.append(str(co2_path))
@@ -475,6 +539,7 @@ def _write_study_summary(
     analysis_seed: int,
     by_budget_dir: Path,
     written_plots: list[str],
+    groups: dict[str, tuple[str, ...] | None],
 ) -> list[str]:
     written_tables: list[str] = []
     for budget_name in ALL_BUDGETS:
@@ -482,7 +547,7 @@ def _write_study_summary(
         x_title = BUDGET_AXIS_TITLE[budget_name]
         budget_dir = by_budget_dir / budget_name
 
-        for group_name, group_spec in BUDGET_GROUPS.items():
+        for group_name, group_spec in groups.items():
             summary_dir = budget_dir / group_name / "summary"
             minimum_members = 1 if group_name == "global" else 2
 

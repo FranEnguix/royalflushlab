@@ -72,6 +72,59 @@ only, never to agents or checkpoints). ``paired_differences`` computes
 :math:`\Delta_s = M_{\text{candidate},s} - M_{\text{baseline},s}` for
 experiments sharing run seeds.
 
+Paired comparisons
+---------------------
+
+``rfl analyze --reference ALGORITHM`` (repeatable), or ``--selection``, compares
+each reference with every other algorithm, seed by seed. For macro F1,
+balanced accuracy, and loss, ``by_budget/{budget}/paired/`` holds a LaTeX table
+and a plot, plus one CSV with every number.
+
+Each comparison is made on two measures:
+
+- ``at_budget``: the test score when the budget was reached;
+- ``interval_mean``: the mean of every evaluation up to that point, as in the
+  other tables. It rewards fast early learning, but it also depends on how
+  often an algorithm is evaluated and on work done before its next evaluation,
+  such as the semantic bootstrap. Prefer ``at_budget`` for claims about final
+  quality between algorithms with different schedules.
+
+Every comparison reports:
+
+- the mean difference (reference minus other) with a 95% bootstrap CI, which
+  is not adjusted for multiple comparisons;
+- the matched-pairs rank-biserial correlation, an effect size from -1 to 1;
+- the seeds won, tied, and lost by the reference;
+- the exact two-sided Wilcoxon signed-rank p-value, and its Holm adjustment
+  over every comparison in the same table (one cell, budget, metric, and measure).
+
+Budgets, metrics, measures, and cells are not corrected for each other, so choose the
+primary one before looking at the results. An exact test on ``n`` seeds cannot
+give a p-value below ``2 / 2**n``. The table says so when that makes
+significance impossible after the correction.
+
+Choosing one variant per family
+----------------------------------
+
+``rfl select`` chooses one SACoaL and one SACowaL variant, so that the final
+comparison does not include all eight:
+
+1. Run the variants, and any parameter values to try, in a selection project
+   with its own seeds.
+2. Run ``rfl select --project NAME``. Candidates are ranked by macro F1 on the
+   pooled validation data (``split = validation_pooled``) within each cell and
+   seed, and the lowest mean rank wins. Test metrics are never read.
+3. Copy the entries of ``selection/selected_algorithms.yml`` into the final
+   grid, and run it with new seeds.
+4. Run ``rfl analyze --project FINAL --selection selection/selection.json``. It
+   refuses seeds that were used for the selection and parameters that differ
+   from the chosen ones. The chosen variants become the references of the
+   paired comparisons, and the ``selected`` group shows every algorithm except
+   the variants that were not chosen.
+
+The pooled split matters under label skew: an agent's own validation partition
+rewards a model that fits only that agent's labels.
+
 Trajectories
 ----------------
 

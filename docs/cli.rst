@@ -92,10 +92,27 @@ rather than silently overwriting it.
 .. code-block:: text
 
    rfl analyze --project NAME [--output-root PATH] [--analysis-seed SEED]
-                [--analysis-output PATH]
+                [--analysis-output PATH] [--selection PATH] [--reference ALGORITHM]...
 
 Scans successful experiments for project ``NAME`` under ``--output-root``
 (default ``output/``), groups them into comparison cells, and writes
 LaTeX tables and plots plus ``analysis_manifest.json`` under
 ``--analysis-output`` (default ``analysis/``). ``--analysis-seed``
 (default ``123``) seeds the deterministic bootstrap resampling.
+``--reference`` adds paired comparisons between that algorithm and every other
+one. ``--selection`` takes the ``selection.json`` written by ``rfl select`` and
+uses the chosen variants as references (see :doc:`analysis`).
+
+``rfl select``
+---------------
+
+.. code-block:: text
+
+   rfl select --project NAME [--output-root PATH] [--budget BUDGET]
+               [--selection-output PATH] [--force]
+
+Chooses one SACoaL and one SACowaL variant from validation results, at
+``--budget`` (default ``training_examples``). Writes ``selection.json``,
+``selected_algorithms.yml``, and one ranking table per family under
+``--selection-output`` (default ``selection/``). An existing selection is kept
+unless ``--force`` is given.

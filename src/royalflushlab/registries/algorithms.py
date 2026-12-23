@@ -326,6 +326,8 @@ ALGORITHM_FAMILIES: dict[str, tuple[str, ...]] = {
         "sim_sacowal_tau",
         "dis_sacowal_tau",
     ),
+    "sacoal": ("sim_sacoal_kappa", "dis_sacoal_kappa", "sim_sacoal_tau", "dis_sacoal_tau"),
+    "sacowal": ("sim_sacowal_kappa", "dis_sacowal_kappa", "sim_sacowal_tau", "dis_sacowal_tau"),
     "col_vs_cowl": (
         "col",
         "acol",

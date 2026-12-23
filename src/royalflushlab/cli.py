@@ -6,6 +6,9 @@ which runs the same Typer application defined here.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from enum import StrEnum
 from pathlib import Path
 
 import typer
@@ -18,6 +21,26 @@ app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
 )
+
+
+class Budget(StrEnum):
+    training_examples = "training_examples"
+    algorithm_time_seconds = "algorithm_time_seconds"
+    communication_bytes = "communication_bytes"
+    message_count = "message_count"
+
+
+@contextmanager
+def _clean_errors() -> Iterator[None]:
+    """Show an invalid selection or option as one line instead of a traceback."""
+    from royalflushlab.analysis.variant_selection import SelectionError
+    from royalflushlab.config.errors import ConfigValidationError
+
+    try:
+        yield
+    except (SelectionError, ConfigValidationError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(1) from exc
 
 
 def _version_callback(value: bool) -> None:
@@ -185,16 +208,58 @@ def analyze(
     analysis_output: Path = typer.Option(
         Path("analysis"), "--analysis-output", help="Directory to write tables/plots/manifest into."
     ),
+    selection: Path | None = typer.Option(
+        None,
+        "--selection",
+        help="selection.json from 'rfl select': compares only the chosen variants, as references.",
+    ),
+    reference: list[str] = typer.Option(
+        [],
+        "--reference",
+        help="Algorithm to compare seed by seed with every other one. Repeatable.",
+    ),
 ) -> None:
     """Summarize successful runs of a project: statistical tables and plots."""
     from royalflushlab.analysis.analyze_cmd import run_analyze
 
-    run_analyze(
-        project=project,
-        output_root=output_root,
-        analysis_seed=analysis_seed,
-        analysis_output=analysis_output,
-    )
+    with _clean_errors():
+        run_analyze(
+            project=project,
+            output_root=output_root,
+            analysis_seed=analysis_seed,
+            analysis_output=analysis_output,
+            selection_path=selection,
+            references=tuple(reference),
+        )
+
+
+@app.command()
+def select(
+    project: str = typer.Option(
+        ..., "--project", help="Selection project, run with seeds reserved for this step."
+    ),
+    output_root: Path = typer.Option(
+        Path("output"), "--output-root", help="Root output directory containing the project."
+    ),
+    budget: Budget = typer.Option(
+        Budget.training_examples, "--budget", help="Budget at which variants are compared."
+    ),
+    selection_output: Path = typer.Option(
+        Path("selection"), "--selection-output", help="Directory to write the selection into."
+    ),
+    force: bool = typer.Option(False, "--force", help="Replace an existing selection."),
+) -> None:
+    """Choose one SACoaL and one SACowaL variant from validation results."""
+    from royalflushlab.analysis.select_cmd import run_select
+
+    with _clean_errors():
+        run_select(
+            project=project,
+            output_root=output_root,
+            budget_name=budget.value,
+            selection_output=selection_output,
+            force=force,
+        )
 
 
 def main() -> None:
