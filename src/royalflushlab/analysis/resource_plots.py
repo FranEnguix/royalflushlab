@@ -31,17 +31,19 @@ def plot_resource_usage_up_to_budget(
     until every applicable budget is crossed). A run absent from
     ``elapsed_cutoff_by_run`` never reached this budget and is excluded.
 
-    CPU utilization (%) and memory (MB) use separate panels because their
-    units and magnitudes differ. One bar per algorithm for each of CPU, RAM,
-    and GPU memory. The GPU trace is included only when at least one
-    algorithm has a real (non-null) value: on a ``device: cpu`` study,
-    every run's GPU fields are hard-``None`` by construction
+    CPU time (s) and memory (MB) use separate panels because their units and
+    magnitudes differ. CPU time is the mean across seeds with SD error bars
+    (none for a single seed); memory is the maximum across seeds. One bar
+    per algorithm for each of CPU, RAM, and GPU memory. The GPU trace is
+    included only when at least one algorithm has a real (non-null) value:
+    on a ``device: cpu`` study, every run's GPU fields are hard-``None`` by
+    construction
     (``royalflushlab.artifacts.resource_metrics.sample_resources``), so a
-    flat all-zero "Max GPU memory allocated" bar would carry no
-    information; it is omitted entirely rather than rendered misleadingly.
+    flat all-zero "Max GPU memory allocated" bar would carry no information;
+    it is omitted entirely rather than rendered misleadingly.
     """
     algos = sorted(record_by_algorithm)
-    cpu_by_algo: dict[str, float] = {}
+    cpu_by_algo: dict[str, list[float]] = {}
     rss_by_algo: dict[str, float] = {}
     gpu_by_algo: dict[str, float] = {}
     has_data = False
@@ -55,8 +57,8 @@ def plot_resource_usage_up_to_budget(
             if cutoff is None:
                 continue
             usage = resource_usage_up_to(run.run_dir, cutoff_algorithm_elapsed_seconds=cutoff)
-            if usage.mean_cpu_percent is not None:
-                cpu_values.append(usage.mean_cpu_percent)
+            if usage.cpu_time_seconds is not None:
+                cpu_values.append(usage.cpu_time_seconds)
             if usage.max_process_rss_bytes is not None:
                 rss_values.append(usage.max_process_rss_bytes)
             if usage.max_gpu_memory_allocated_bytes is not None:
@@ -65,16 +67,29 @@ def plot_resource_usage_up_to_budget(
             has_data = True
         if gpu_values:
             has_gpu_data = True
-        cpu_by_algo[algo_name] = max(cpu_values) if cpu_values else 0.0
+        cpu_by_algo[algo_name] = cpu_values
         rss_by_algo[algo_name] = max(rss_values) if rss_values else 0.0
         gpu_by_algo[algo_name] = max(gpu_values) if gpu_values else 0.0
     if not has_data:
         return
 
     algo_labels = [display_name_for_algorithm(a) for a in algos]
-    figure = make_subplots(rows=1, cols=2, subplot_titles=("CPU (%)", "Memory (MB)"))
+    figure = make_subplots(
+        rows=1, cols=2, subplot_titles=("CPU time (s), mean ± SD", "Memory (MB)")
+    )
     figure.add_trace(
-        go.Bar(x=algo_labels, y=[cpu_by_algo[a] for a in algos], name="Mean CPU utilization (%)"),
+        go.Bar(
+            x=algo_labels,
+            y=[statistics.mean(cpu_by_algo[a]) if cpu_by_algo[a] else None for a in algos],
+            error_y={
+                "type": "data",
+                "array": [
+                    statistics.stdev(cpu_by_algo[a]) if len(cpu_by_algo[a]) > 1 else None
+                    for a in algos
+                ],
+            },
+            name="Mean CPU time (s)",
+        ),
         row=1,
         col=1,
     )

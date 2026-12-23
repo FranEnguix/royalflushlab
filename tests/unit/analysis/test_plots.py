@@ -559,8 +559,10 @@ def test_plot_resource_usage_up_to_budget_excludes_samples_beyond_cutoff(tmp_pat
 
     assert captured
     figure = captured[0]
-    cpu_trace = next(t for t in figure.data if t.name == "Mean CPU utilization (%)")
-    assert list(cpu_trace.y) == pytest.approx([1.0])  # only the pre-cutoff sample counts
+    cpu_trace = next(t for t in figure.data if t.name == "Mean CPU time (s)")
+    assert list(cpu_trace.y) == pytest.approx(
+        [0.01]
+    )  # 1% of 1 s: only the pre-cutoff sample counts
     rss_trace = next(t for t in figure.data if t.name == "Max RAM used (MB)")
     assert list(rss_trace.y) == [0.001]  # only the pre-cutoff sample counts
     gpu_trace = next(t for t in figure.data if t.name == "Max GPU memory allocated (MB)")
@@ -609,7 +611,7 @@ def test_plot_resource_usage_up_to_budget_omits_gpu_trace_on_cpu_only_device(
     assert captured
     figure = captured[0]
     trace_names = {t.name for t in figure.data}
-    assert trace_names == {"Mean CPU utilization (%)", "Max RAM used (MB)"}
+    assert trace_names == {"Mean CPU time (s)", "Max RAM used (MB)"}
     assert "Max GPU memory allocated (MB)" not in trace_names
 
 

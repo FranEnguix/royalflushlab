@@ -62,7 +62,7 @@ def _last_checkpoint_id(manifest: pd.DataFrame, run_dir: Path) -> str:
 
 @dataclass(frozen=True)
 class ResourceUsage:
-    mean_cpu_percent: float | None
+    cpu_time_seconds: float | None
     max_process_rss_bytes: float | None
     max_gpu_memory_allocated_bytes: float | None
     max_gpu_memory_reserved_bytes: float | None
@@ -76,10 +76,12 @@ def resource_usage_up_to(
     at or before ``cutoff_algorithm_elapsed_seconds`` -- the resource cost
     of reaching a specific budget, not the whole run's eventual maximum
     (which can be reached well after this budget, since a run continues
-    until every applicable budget is crossed). CPU and GPU utilization are means
-    across the interval (a momentary peak isn't representative of overall
-    load); RAM/GPU memory are the observed maximum (the peak is the actual risk
-    of running out of memory).
+    until every applicable budget is crossed). CPU time is the total spent on
+    algorithm work, in seconds, where two busy cores count twice; the
+    percentage itself is not reported because a run that keeps its cores
+    busy reads close to 100% whatever it costs. GPU utilization is a mean
+    across the samples; RAM/GPU memory are the observed maximum (the peak is
+    the actual risk of running out of memory).
     """
     resource_metrics = read_csv(run_dir / "common" / "resource_metrics.csv")
     if resource_metrics.empty:
@@ -87,13 +89,18 @@ def resource_usage_up_to(
     scoped = resource_metrics[
         resource_metrics["algorithm_elapsed_seconds"] <= cutoff_algorithm_elapsed_seconds
     ]
-    mean_cpu = None
+    cpu_time = None
     max_rss = None
     max_gpu_alloc = None
     max_gpu_reserved = None
     mean_gpu_utilization = None
     if scoped["process_cpu_percent"].notna().any():
-        mean_cpu = float(scoped["process_cpu_percent"].mean())
+        # Each percentage covers the interval since the previous sample. The
+        # algorithm clock is paused during evaluation, so weighting by its
+        # elapsed time leaves evaluation out of the total.
+        elapsed = scoped["algorithm_elapsed_seconds"]
+        interval_seconds = elapsed.diff().fillna(elapsed)
+        cpu_time = float((scoped["process_cpu_percent"] / 100 * interval_seconds).sum())
     if scoped["process_rss_bytes"].notna().any():
         max_rss = float(scoped["process_rss_bytes"].max())
     if scoped["gpu_memory_allocated_bytes"].notna().any():
@@ -103,7 +110,7 @@ def resource_usage_up_to(
     if scoped["gpu_device_utilization_percent"].notna().any():
         mean_gpu_utilization = float(scoped["gpu_device_utilization_percent"].mean())
     return ResourceUsage(
-        mean_cpu_percent=mean_cpu,
+        cpu_time_seconds=cpu_time,
         max_process_rss_bytes=max_rss,
         max_gpu_memory_allocated_bytes=max_gpu_alloc,
         max_gpu_memory_reserved_bytes=max_gpu_reserved,

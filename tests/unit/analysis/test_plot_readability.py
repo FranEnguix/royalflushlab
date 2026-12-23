@@ -117,7 +117,7 @@ def test_control_panel_is_omitted_without_control_messages(
     assert titles == ["Bytes by channel", "Messages by channel"]
 
 
-def test_resource_usage_separates_cpu_percent_from_memory(
+def test_resource_usage_separates_cpu_time_from_memory(
     tmp_path: Path, figures: list[go.Figure]
 ) -> None:
     run_dir = tmp_path / "run_seed1"
@@ -130,7 +130,7 @@ def test_resource_usage_separates_cpu_percent_from_memory(
     )
 
     traces = {t.name: t for t in figures[0].data}
-    cpu = traces["Mean CPU utilization (%)"]
+    cpu = traces["Mean CPU time (s)"]
     ram = traces["Max RAM used (MB)"]
     gpu = traces["Max GPU memory allocated (MB)"]
     assert cpu.yaxis != ram.yaxis

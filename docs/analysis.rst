@@ -274,8 +274,9 @@ plot, both built from budget-anchored summaries, plus:
   ``algorithm_elapsed_seconds`` value (the column ``resource_metrics.csv``
   actually has) via
   ``budget_reached_x_values(..., x_field="algorithm_elapsed_seconds")``.
-  One panel shows mean CPU utilization (%); the other shows max RAM (RSS)
-  and max GPU memory allocated, both in MB -- the GPU trace is included only when at least one algorithm
+  One panel shows CPU time spent on algorithm work (seconds, mean ± SD
+  across seeds); the other shows max RAM (RSS) and max GPU memory
+  allocated, both in MB -- the GPU trace is included only when at least one algorithm
   has a real, non-null value, since a ``device: cpu`` study has every GPU
   field hard-``None`` by construction, and a flat all-zero bar would
   carry no information.
