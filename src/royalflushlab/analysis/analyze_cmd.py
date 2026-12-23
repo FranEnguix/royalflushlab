@@ -18,7 +18,7 @@ Output layout:
   matrices and per-class F1 -- both anchored to the ``training_examples``
   budget-reached checkpoint for a single, consistent choice --
   coalition/neighbour evolution).
-- ``by_budget/{budget_name}/{group}/``: the 5 required comparison tables
+- ``by_budget/{budget_name}/{group}/``: the required comparison tables
   plus comparative plots, scoped to one of the four configured budgets,
   using only the data from the beginning of the run up to the point *that
   run's own* budget was reached -- never a run's whole-run/``"last"``
@@ -47,6 +47,7 @@ Output layout:
 from __future__ import annotations
 
 import warnings
+from dataclasses import dataclass
 from pathlib import Path
 
 import kaleido
@@ -84,6 +85,7 @@ from royalflushlab.analysis.tables import (
     coalition_diagnostics_table,
     communication_efficiency_table,
     final_results_table,
+    learning_speed_table,
     predictive_quality_table,
     runtime_sustainability_table,
 )
@@ -94,9 +96,13 @@ from royalflushlab.analysis.trajectories import (
     budget_reached_x_values,
 )
 from royalflushlab.analysis.variant_selection import (
+    TUNING,
+    VARIANT,
+    Selection,
     check_final_comparison,
-    final_comparison_members,
+    comparison_members,
     read_selection,
+    workload_label,
 )
 from royalflushlab.config.errors import ConfigValidationError
 from royalflushlab.registries.algorithms import (
@@ -110,6 +116,7 @@ SUMMARY_METRICS: tuple[str, ...] = ("f1_macro", "balanced_accuracy", "loss")
 
 REQUIRED_TABLES: tuple[tuple[str, object], ...] = (
     ("predictive_quality", predictive_quality_table),
+    ("learning_speed", learning_speed_table),
     ("agent_fairness", agent_fairness_table),
     ("communication_efficiency", communication_efficiency_table),
     ("runtime_sustainability", runtime_sustainability_table),
@@ -165,6 +172,36 @@ def _group_members(
     return {name: present[name] for name in group_spec if name in present}
 
 
+@dataclass(frozen=True)
+class ComparisonScope:
+    """What is compared within one study, which has a single workload."""
+
+    groups: dict[str, tuple[str, ...] | None]
+    references: tuple[str, ...]
+    paired_members: tuple[str, ...]
+
+
+def _comparison_scope(
+    records: list[ExperimentRecord], *, selection: Selection | None, references: tuple[str, ...]
+) -> ComparisonScope:
+    workload = workload_label(records[0])
+    present = sorted({record.experiment.algorithm.name for record in records})
+    members = comparison_members(selection, workload, present)
+    groups = dict(BUDGET_GROUPS)
+    if selection is not None:
+        groups["selected"] = members
+        references = tuple(
+            dict.fromkeys([selection.chosen(workload)[VARIANT]["name"], *references])
+        )
+    for reference in references:
+        if reference not in members:
+            raise ConfigValidationError(
+                f"Reference '{reference}' is not in this comparison ({workload}); available: "
+                f"{list(members)}."
+            )
+    return ComparisonScope(groups=groups, references=references, paired_members=members)
+
+
 def run_analyze(
     *,
     project: str,
@@ -172,11 +209,13 @@ def run_analyze(
     analysis_seed: int,
     analysis_output: Path,
     selection_path: Path | None = None,
+    tuning_path: Path | None = None,
     references: tuple[str, ...] = (),
 ) -> None:
     for reference in references:
         get_algorithm_info(reference)  # raises ConfigValidationError if unknown
-    selection = read_selection(selection_path) if selection_path is not None else None
+    selection = read_selection(selection_path, kind=VARIANT) if selection_path else None
+    tuning = read_selection(tuning_path, kind=TUNING) if tuning_path else None
     records = scan_project(output_root, project)
     if not records:
         typer.echo(
@@ -184,21 +223,17 @@ def run_analyze(
         )
         return
 
-    present = sorted({record.experiment.algorithm.name for record in records})
-    groups = dict(BUDGET_GROUPS)
-    paired_members = tuple(present)
-    if selection is not None:
-        check_final_comparison(selection, records)
-        paired_members = final_comparison_members(selection, present)
-        groups["selected"] = paired_members
-        chosen = [algorithm["name"] for algorithm in selection.selected.values()]
-        references = tuple(dict.fromkeys([*chosen, *references]))
-    for reference in references:
-        if reference not in paired_members:
-            raise ConfigValidationError(
-                f"Reference '{reference}' is not in this comparison; available: "
-                f"{list(paired_members)}."
-            )
+    if selection is not None or tuning is not None:
+        check_final_comparison(records, selection=selection, tuning=tuning)
+    studies = group_by_study(records)
+    scopes = {
+        study: _comparison_scope(
+            [record for cell in cells.values() for record in cell],
+            selection=selection,
+            references=references,
+        )
+        for study, cells in studies.items()
+    }
 
     plots_dir = analysis_output / "plots"
     by_budget_dir = analysis_output / "by_budget"
@@ -225,8 +260,8 @@ def run_analyze(
                 message="The kopts argument is ignored if using a server.",
                 category=UserWarning,
             )
-            studies = group_by_study(records)
-            for cells_in_study in studies.values():
+            for study, cells_in_study in studies.items():
+                scope = scopes[study]
                 study_lbl = study_label(next(iter(cells_in_study.values())))
                 contexts: dict[str, _CellContext] = {}
 
@@ -238,9 +273,7 @@ def run_analyze(
                         by_budget_dir=by_budget_dir,
                         written_tables=written_tables,
                         written_plots=written_plots,
-                        groups=groups,
-                        references=references,
-                        paired_members=paired_members,
+                        scope=scope,
                     )
                     cell_labels.append(context.label)
                     contexts[context.distribution] = context
@@ -252,7 +285,7 @@ def run_analyze(
                         analysis_seed=analysis_seed,
                         by_budget_dir=by_budget_dir,
                         written_plots=written_plots,
-                        groups=groups,
+                        groups=scope.groups,
                     )
                 )
     finally:
@@ -289,9 +322,7 @@ def _process_cell(
     by_budget_dir: Path,
     written_tables: list[str],
     written_plots: list[str],
-    groups: dict[str, tuple[str, ...] | None],
-    references: tuple[str, ...],
-    paired_members: tuple[str, ...],
+    scope: ComparisonScope,
 ) -> _CellContext:
     label = cell_label(cell_records)
     distribution = cell_records[0].experiment.data_distribution
@@ -387,9 +418,7 @@ def _process_cell(
         analysis_seed=analysis_seed,
         written_tables=written_tables,
         written_plots=written_plots,
-        groups=groups,
-        references=references,
-        paired_members=paired_members,
+        scope=scope,
     )
 
     return _CellContext(
@@ -430,9 +459,7 @@ def _write_by_budget_cell_plots(
     analysis_seed: int,
     written_tables: list[str],
     written_plots: list[str],
-    groups: dict[str, tuple[str, ...] | None],
-    references: tuple[str, ...],
-    paired_members: tuple[str, ...],
+    scope: ComparisonScope,
 ) -> None:
     for budget_name in ALL_BUDGETS:
         applicable = _applicable_algorithms(record_by_algorithm, budget_name=budget_name)
@@ -447,6 +474,9 @@ def _write_by_budget_cell_plots(
         elapsed_cutoffs = budget_reached_x_values(
             all_run_dirs, budget_name=budget_name, x_field="algorithm_elapsed_seconds"
         )
+        bytes_cutoffs = budget_reached_x_values(
+            all_run_dirs, budget_name=budget_name, x_field=BUDGET_X_FIELD["communication_bytes"]
+        )
         # Shared across every group below (a group's own subset is just a
         # dict-filter of this), so each run's artifacts are read once.
         applicable_budget_runs, energy_warnings = without_incomparable_energy(
@@ -455,7 +485,7 @@ def _write_by_budget_cell_plots(
         for message in energy_warnings:
             typer.echo(f"Warning: {label}, {budget_name}: {message}.", err=True)
 
-        for group_name, group_spec in groups.items():
+        for group_name, group_spec in scope.groups.items():
             group_records = _group_members(group_name, group_spec, applicable)
             minimum_members = 1 if group_name == "global" else 2
             if len(group_records) < minimum_members:
@@ -484,6 +514,26 @@ def _write_by_budget_cell_plots(
                 if fairness_path.exists():
                     written_plots.append(str(fairness_path))
 
+            communicating = {
+                a: r
+                for a, r in group_records.items()
+                if "communication_bytes" in get_algorithm_info(a).applicable_budgets
+            }
+            if budget_name == "training_examples" and communicating:
+                # Communication cannot be matched between server and
+                # decentralized algorithms, so it is shown next to quality.
+                sent_path = group_dir / f"{label}__{group_name}__f1_macro_vs_bytes_sent.png"
+                plot_metric_over_axis(
+                    communicating,
+                    metric_name="f1_macro",
+                    x_field=BUDGET_X_FIELD["communication_bytes"],
+                    x_title="Bytes sent within the training budget",
+                    output_path=sent_path,
+                    cutoff_by_run=bytes_cutoffs,
+                    log_x=True,
+                )
+                written_plots.append(str(sent_path))
+
             for metric_name in SUMMARY_METRICS:
                 traj_path = group_dir / f"{label}__{group_name}__{metric_name}_vs_{x_field}.png"
                 plot_metric_over_axis(
@@ -508,11 +558,15 @@ def _write_by_budget_cell_plots(
                 if reached_path.exists():
                     written_plots.append(str(reached_path))
 
-        if references:
+        if scope.references:
             paired_tables, paired_plots = write_paired_comparisons(
                 label,
-                {a: runs for a, runs in applicable_budget_runs.items() if a in paired_members},
-                references=list(references),
+                {
+                    a: runs
+                    for a, runs in applicable_budget_runs.items()
+                    if a in scope.paired_members
+                },
+                references=list(scope.references),
                 budget_name=budget_name,
                 analysis_seed=analysis_seed,
                 output_dir=budget_dir / "paired",

@@ -138,7 +138,7 @@ def _write_budget_run_fixture(run_dir: Path) -> None:
     )
 
 
-def test_load_budget_run_summary_averages_quality_metrics_over_the_interval(
+def test_load_budget_run_summary_uses_the_score_at_the_budget(
     tmp_path: Path,
 ) -> None:
     run_dir = tmp_path / "run_seed1"
@@ -149,12 +149,10 @@ def test_load_budget_run_summary_averages_quality_metrics_over_the_interval(
     )
     assert summary is not None
     assert summary.checkpoint_id == "e3"
-    # Mean of [0.6, 0.8, 1.0] across the whole interval, not just e3's 1.0.
-    assert summary.test_metrics["f1_macro"] == pytest.approx(0.8)
-    # a1 mean(0.5,0.7,0.9)=0.7, a2 mean(0.6,0.8,1.0)=0.8 -- worst/best derived
-    # from those same interval means, not from a single checkpoint's values.
-    assert summary.agent_test_f1_macro["a1"] == pytest.approx(0.7)
-    assert summary.agent_test_f1_macro["a2"] == pytest.approx(0.8)
+    assert summary.test_metrics["f1_macro"] == pytest.approx(1.0)
+    assert summary.agent_test_f1_macro == pytest.approx({"a1": 0.9, "a2": 1.0})
+    # Learning speed is the mean of [0.6, 0.8, 1.0], kept in its own field.
+    assert summary.test_metrics_interval_mean["f1_macro"] == pytest.approx(0.8)
     assert summary.worst_agent == "a1"
     assert summary.best_agent == "a2"
 

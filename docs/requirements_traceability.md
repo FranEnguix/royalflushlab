@@ -39,7 +39,7 @@ exist in code.
 | Budget controller (4 budgets + applicability) | `budgets/controller.py`, `config/schemas/budgets.py` | `tests/unit/budgets/test_controller.py` |
 | Atomic crossing / multi-target capture | `budgets/controller.py` | `tests/unit/budgets/test_controller.py` |
 | Pausable algorithm clock + wall clock | `budgets/clock.py` | `tests/unit/budgets/test_clock.py` |
-| Reached-budget checkpoint metrics (per-budget first-crossing, interval mean) | `analysis/aggregate.py` (`load_budget_run_summary`), `analysis/plots.py` (`plot_reached_budget_distribution`) | `tests/unit/analysis/test_aggregate.py`, `tests/unit/analysis/test_plots.py` |
+| Reached-budget checkpoint metrics (per-budget first-crossing, learning speed) | `analysis/aggregate.py` (`load_budget_run_summary`), `analysis/plots.py` (`plot_reached_budget_distribution`) | `tests/unit/analysis/test_aggregate.py`, `tests/unit/analysis/test_plots.py` |
 
 ## Datasets, models, training, evaluation
 
@@ -126,7 +126,7 @@ exist in code.
 | Paired differences | `analysis/statistics.py` | `tests/unit/analysis/test_statistics.py` |
 | Global-round exact alignment / async grid alignment | `analysis/trajectories.py` | `tests/unit/analysis/test_trajectories.py` |
 | Time-per-round (global_round/local_round duration, aligned by round index) | `analysis/trajectories.py` (`round_duration_trajectory`), `analysis/plots.py` (`plot_round_duration`) | `tests/unit/analysis/test_trajectories.py`, `tests/unit/analysis/test_plots.py` |
-| LaTeX tables (5 required tables) | `analysis/tables.py` | `tests/unit/analysis/test_tables.py` |
+| LaTeX tables (6 required tables) | `analysis/tables.py` | `tests/unit/analysis/test_tables.py` |
 | Plots (11 required plot kinds) | `analysis/plots.py` | `tests/unit/analysis/test_plots.py` |
 | Analysis manifest | `analysis/manifest.py` | `tests/unit/analysis/test_manifest.py` |
 

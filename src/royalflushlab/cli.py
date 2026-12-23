@@ -211,7 +211,12 @@ def analyze(
     selection: Path | None = typer.Option(
         None,
         "--selection",
-        help="selection.json from 'rfl select': compares only the chosen variants, as references.",
+        help="selection.json from 'rfl select': compares only the chosen variant, as reference.",
+    ),
+    tuning: Path | None = typer.Option(
+        None,
+        "--tuning",
+        help="tuning.json from 'rfl tune': requires every algorithm to be run as tuned.",
     ),
     reference: list[str] = typer.Option(
         [],
@@ -229,6 +234,7 @@ def analyze(
             analysis_seed=analysis_seed,
             analysis_output=analysis_output,
             selection_path=selection,
+            tuning_path=tuning,
             references=tuple(reference),
         )
 
@@ -249,15 +255,48 @@ def select(
     ),
     force: bool = typer.Option(False, "--force", help="Replace an existing selection."),
 ) -> None:
-    """Choose one SACoaL and one SACowaL variant from validation results."""
-    from royalflushlab.analysis.select_cmd import run_select
+    """Choose one of the SACoaL and SACowaL variants, for each dataset, from validation results."""
+    from royalflushlab.analysis.select_cmd import run_choice
+    from royalflushlab.analysis.variant_selection import VARIANT
 
     with _clean_errors():
-        run_select(
+        run_choice(
+            kind=VARIANT,
             project=project,
             output_root=output_root,
             budget_name=budget.value,
-            selection_output=selection_output,
+            destination=selection_output,
+            force=force,
+        )
+
+
+@app.command()
+def tune(
+    project: str = typer.Option(
+        ..., "--project", help="Tuning project, run with seeds reserved for choosing."
+    ),
+    output_root: Path = typer.Option(
+        Path("output"), "--output-root", help="Root output directory containing the project."
+    ),
+    budget: Budget = typer.Option(
+        Budget.training_examples, "--budget", help="Budget at which settings are compared."
+    ),
+    tuning_output: Path = typer.Option(
+        Path("tuning"), "--tuning-output", help="Directory to write the tuned settings into."
+    ),
+    force: bool = typer.Option(False, "--force", help="Replace existing tuned settings."),
+) -> None:
+    """Choose every algorithm's learning rate and own parameters from validation results."""
+    from royalflushlab.analysis.select_cmd import run_choice
+    from royalflushlab.analysis.variant_selection import TUNING
+
+    with _clean_errors():
+        run_choice(
+            kind=TUNING,
+            project=project,
+            output_root=output_root,
+            budget_name=budget.value,
+            destination=tuning_output,
             force=force,
         )
 

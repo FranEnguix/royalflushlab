@@ -92,7 +92,8 @@ rather than silently overwriting it.
 .. code-block:: text
 
    rfl analyze --project NAME [--output-root PATH] [--analysis-seed SEED]
-                [--analysis-output PATH] [--selection PATH] [--reference ALGORITHM]...
+                [--analysis-output PATH] [--selection PATH] [--tuning PATH]
+                [--reference ALGORITHM]...
 
 Scans successful experiments for project ``NAME`` under ``--output-root``
 (default ``output/``), groups them into comparison cells, and writes
@@ -101,7 +102,9 @@ LaTeX tables and plots plus ``analysis_manifest.json`` under
 (default ``123``) seeds the deterministic bootstrap resampling.
 ``--reference`` adds paired comparisons between that algorithm and every other
 one. ``--selection`` takes the ``selection.json`` written by ``rfl select`` and
-uses the chosen variants as references (see :doc:`analysis`).
+uses the chosen variant as reference. ``--tuning`` takes the ``tuning.json``
+written by ``rfl tune`` and requires every algorithm to be run as tuned (see
+:doc:`comparison_protocol`).
 
 ``rfl select``
 ---------------
@@ -111,8 +114,21 @@ uses the chosen variants as references (see :doc:`analysis`).
    rfl select --project NAME [--output-root PATH] [--budget BUDGET]
                [--selection-output PATH] [--force]
 
-Chooses one SACoaL and one SACowaL variant from validation results, at
-``--budget`` (default ``training_examples``). Writes ``selection.json``,
-``selected_algorithms.yml``, and one ranking table per family under
+Chooses one of the SACoaL and SACowaL variants, for each dataset, from validation
+results at ``--budget`` (default ``training_examples``). Writes ``selection.json``,
+and for each dataset the chosen grid entry and a ranking table, under
 ``--selection-output`` (default ``selection/``). An existing selection is kept
 unless ``--force`` is given.
+
+``rfl tune``
+-------------
+
+.. code-block:: text
+
+   rfl tune --project NAME [--output-root PATH] [--budget BUDGET]
+             [--tuning-output PATH] [--force]
+
+Chooses the learning rate and own parameters of every algorithm, for each
+dataset, from validation results. Every algorithm must have tried the same
+learning rates. Writes ``tuning.json``, and for each dataset the tuned grid
+entries and a ranking table, under ``--tuning-output`` (default ``tuning/``).

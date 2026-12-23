@@ -122,6 +122,7 @@ def plot_metric_over_axis(
     x_title: str,
     output_path: Path,
     cutoff_by_run: dict[Path, float] | None = None,
+    log_x: bool = False,
 ) -> None:
     """``cutoff_by_run`` (e.g. from
     :func:`royalflushlab.analysis.trajectories.budget_reached_x_values`)
@@ -163,7 +164,8 @@ def plot_metric_over_axis(
     display_name = _display_metric_name(metric_name)
     figure.update_layout(
         title=f"{display_name} vs {x_title}",
-        xaxis_title=x_title,
+        xaxis_title=f"{x_title}, log scale" if log_x else x_title,
+        xaxis_type="log" if log_x else "linear",
         yaxis_title=display_name,
         template="plotly_white",
     )
@@ -423,9 +425,8 @@ def plot_reached_budget_distribution(
     """Boxplot of ``metric_name`` across every run's own summary, expected
     to be built via
     :func:`royalflushlab.analysis.aggregate.load_budget_run_summary` for
-    this same ``budget_name`` (an interval mean from the start of the run
-    up to the checkpoint where ``budget_name`` was first reached, never a
-    single point-in-time snapshot or the ``"last"`` checkpoint).
+    this same ``budget_name`` (the score at the checkpoint where
+    ``budget_name`` was first reached, never the ``"last"`` checkpoint).
 
     A run terminates only once every applicable budget has been reached
     (:doc:`../budgets`), but different budgets are typically first crossed

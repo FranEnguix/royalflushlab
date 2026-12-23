@@ -59,8 +59,9 @@ class RunSummary:
     """agent_id -> list of (intra_size, out_size) snapshots, coalition algorithms only."""
     pooled_validation_metrics: dict[str, float] = field(default_factory=dict)
     """Agent-owned models only; empty for results recorded without it."""
-    test_metrics_at_budget: dict[str, float] = field(default_factory=dict)
-    """Test metrics at the budget-reached checkpoint alone, not averaged."""
+    test_metrics_interval_mean: dict[str, float] = field(default_factory=dict)
+    """Mean of every evaluation up to the budget, a measure of learning speed.
+    Every other metric field is the score at ``checkpoint_id`` itself."""
 
 
 def _last_checkpoint_id(manifest: pd.DataFrame, run_dir: Path) -> str:
@@ -290,14 +291,13 @@ def load_budget_run_summary(
     exclude it, never substitute a zero or its whole-run value).
 
     Quality metrics (test/validation metrics, per-agent F1, and the
-    worst/best agent derived from it) are the *mean* across every
-    evaluation from the start of the run -- including warmup/bootstrap,
-    which are already folded into every counter before any addressable
-    checkpoint exists -- up to the budget-reached checkpoint: more robust
-    than a single point-in-time snapshot. Cumulative/resource fields
-    (message count, bytes, wall/algorithm time, peak RAM/GPU) are the value
-    *at* that checkpoint, since averaging a monotonic counter over time
-    isn't meaningful. ``instrumentation_time_seconds`` is derived the same
+    worst/best agent derived from it) are the scores of the models *at* that
+    checkpoint, as are cumulative/resource fields (message count, bytes,
+    wall/algorithm time, peak RAM/GPU). The one exception is
+    ``test_metrics_interval_mean``, the mean of every evaluation from the
+    start of the run up to it. That mean rewards learning early and depends on
+    how often an algorithm is evaluated, so it never ranks final quality.
+    ``instrumentation_time_seconds`` is derived the same
     way the whole-run value is (``wall_time_seconds - algorithm_elapsed_seconds``),
     both available per-checkpoint; ``training_time_seconds`` has no
     per-checkpoint snapshot anywhere in the artifacts (it is accumulated in
@@ -337,18 +337,21 @@ def load_budget_run_summary(
             for metric_name, group in rows.groupby("metric_name")
         }
 
-    test_metrics = _metric_mean_map("test", aggregation)
-    validation_metrics = _metric_mean_map("validation", aggregation)
     at_budget = global_metrics[
         (global_metrics["checkpoint_id"] == checkpoint_id)
-        & (global_metrics["split"] == "test")
         & (global_metrics["aggregation"] == aggregation)
     ]
-    test_metrics_at_budget = {
-        str(name): float(value)
-        for name, value in zip(at_budget["metric_name"], at_budget["metric_value"], strict=True)
-    }
-    pooled_validation_metrics = _metric_mean_map(POOLED_VALIDATION_SPLIT, aggregation)
+
+    def _metrics_at_budget(split: str) -> dict[str, float]:
+        rows = at_budget[at_budget["split"] == split]
+        return {
+            str(name): float(value)
+            for name, value in zip(rows["metric_name"], rows["metric_value"], strict=True)
+        }
+
+    test_metrics = _metrics_at_budget("test")
+    validation_metrics = _metrics_at_budget("validation")
+    pooled_validation_metrics = _metrics_at_budget(POOLED_VALIDATION_SPLIT)
 
     agent_test_f1_macro: dict[str, float] = {}
     worst_agent = None
@@ -356,14 +359,16 @@ def load_budget_run_summary(
     if aggregation == "agent_mean":
         agent_metrics = read_csv(run_dir / "common" / "agent_metrics.csv")
         agent_rows = agent_metrics[
-            agent_metrics["checkpoint_id"].isin(interval_checkpoint_ids)
+            (agent_metrics["checkpoint_id"] == checkpoint_id)
             & (agent_metrics["split"] == "test")
             & (agent_metrics["metric_name"] == "f1_macro")
         ]
         if not agent_rows.empty:
             agent_test_f1_macro = {
-                str(agent_id): float(group["metric_value"].astype(float).mean())
-                for agent_id, group in agent_rows.groupby("agent_id")
+                str(agent_id): float(value)
+                for agent_id, value in zip(
+                    agent_rows["agent_id"], agent_rows["metric_value"], strict=True
+                )
             }
             worst_agent = min(agent_test_f1_macro, key=lambda a: agent_test_f1_macro[a])
             best_agent = max(agent_test_f1_macro, key=lambda a: agent_test_f1_macro[a])
@@ -447,5 +452,5 @@ def load_budget_run_summary(
         carbon_intensity_g_per_kwh=energy.carbon_intensity_g_per_kwh,
         coalition_sizes=coalition_sizes,
         pooled_validation_metrics=pooled_validation_metrics,
-        test_metrics_at_budget=test_metrics_at_budget,
+        test_metrics_interval_mean=_metric_mean_map("test", aggregation),
     )

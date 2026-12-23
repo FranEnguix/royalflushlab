@@ -6,10 +6,10 @@ comparisons in one table (one cell, budget, metric, and measure) are one
 family for the Holm correction.
 
 Two measures are reported. ``at_budget`` is the score when the budget was
-reached. ``interval_mean`` averages every evaluation up to that point, like the
-other tables. It rewards fast early learning, but it also depends on how often
-an algorithm is evaluated and on work done before its next evaluation, such as
-a semantic bootstrap.
+reached, and is the main result. ``interval_mean`` averages every evaluation up
+to that point, as a measure of learning speed. It rewards fast early learning,
+but it also depends on how often an algorithm is evaluated and on work done
+before its next evaluation, such as a semantic bootstrap.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ from royalflushlab.registries.algorithms import display_name_for_algorithm
 PAIRED_METRICS: tuple[str, ...] = ("f1_macro", "balanced_accuracy", "loss")
 MEASURES: dict[str, str] = {
     "at_budget": "score when the budget was reached",
-    "interval_mean": "mean of every evaluation up to the budget",
+    "interval_mean": "learning speed: mean of every evaluation up to the budget",
 }
 LOWER_IS_BETTER = frozenset({"loss"})
 SIGNIFICANCE_LEVEL = 0.05
@@ -230,7 +230,7 @@ def plot_paired_differences(
 
 
 def _scores(summary: RunSummary, measure: str) -> dict[str, float]:
-    return summary.test_metrics_at_budget if measure == "at_budget" else summary.test_metrics
+    return summary.test_metrics if measure == "at_budget" else summary.test_metrics_interval_mean
 
 
 def write_paired_comparisons(

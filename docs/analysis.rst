@@ -50,16 +50,12 @@ artifact): different algorithms reach ``last`` -- every applicable budget
 crossed -- after wildly different total resource consumption, which makes
 it an unfair basis for comparison. Every comparison instead uses
 ``royalflushlab.analysis.aggregate.load_budget_run_summary``, anchored to
-a specific budget's reached checkpoint: quality metrics (macro F1,
-balanced accuracy, weighted F1, accuracy, loss, per-agent F1) are the
-*mean* across every evaluation from the start of the run -- including
-warmup/bootstrap, already folded into every counter before any
-addressable checkpoint exists -- up to that checkpoint, more robust than
-a single point-in-time snapshot; cumulative/resource fields (message
-count, bytes, wall/algorithm time, peak RAM/GPU) are the value *at* that
-checkpoint, since averaging a monotonic counter over time isn't
-meaningful. Energy/CO2 cover the algorithm's own work up to that
-checkpoint, without metric evaluation.
+a specific budget's reached checkpoint. Quality metrics (macro F1, balanced
+accuracy, weighted F1, accuracy, loss, per-agent F1) are the scores of the
+models at that checkpoint, as are cumulative/resource fields (message count,
+bytes, wall/algorithm time, peak RAM/GPU). The mean of every evaluation up to
+it is reported separately, as learning speed. Energy/CO2 cover the algorithm's
+own work up to that checkpoint, without metric evaluation.
 
 Statistics
 --------------
@@ -84,11 +80,10 @@ and a plot, plus one CSV with every number.
 Each comparison is made on two measures:
 
 - ``at_budget``: the test score when the budget was reached;
-- ``interval_mean``: the mean of every evaluation up to that point, as in the
-  other tables. It rewards fast early learning, but it also depends on how
-  often an algorithm is evaluated and on work done before its next evaluation,
-  such as the semantic bootstrap. Prefer ``at_budget`` for claims about final
-  quality between algorithms with different schedules.
+- ``interval_mean``: learning speed, the mean of every evaluation up to that
+  point. It rewards fast early learning, but it also depends on how often an
+  algorithm is evaluated and on work done before its next evaluation, such as
+  the semantic bootstrap. Use ``at_budget`` for claims about final quality.
 
 Every comparison reports:
 
@@ -104,27 +99,12 @@ primary one before looking at the results. An exact test on ``n`` seeds cannot
 give a p-value below ``2 / 2**n``. The table says so when that makes
 significance impossible after the correction.
 
-Choosing one variant per family
-----------------------------------
+Choosing a variant and tuning
+--------------------------------
 
-``rfl select`` chooses one SACoaL and one SACowaL variant, so that the final
-comparison does not include all eight:
-
-1. Run the variants, and any parameter values to try, in a selection project
-   with its own seeds.
-2. Run ``rfl select --project NAME``. Candidates are ranked by macro F1 on the
-   pooled validation data (``split = validation_pooled``) within each cell and
-   seed, and the lowest mean rank wins. Test metrics are never read.
-3. Copy the entries of ``selection/selected_algorithms.yml`` into the final
-   grid, and run it with new seeds.
-4. Run ``rfl analyze --project FINAL --selection selection/selection.json``. It
-   refuses seeds that were used for the selection and parameters that differ
-   from the chosen ones. The chosen variants become the references of the
-   paired comparisons, and the ``selected`` group shows every algorithm except
-   the variants that were not chosen.
-
-The pooled split matters under label skew: an agent's own validation partition
-rewards a model that fits only that agent's labels.
+``rfl select`` chooses one of the eight coalition variants, and ``rfl tune`` the
+learning rate and own parameters of every algorithm. Both use validation data
+only. See :doc:`comparison_protocol`.
 
 Trajectories
 ----------------
@@ -157,7 +137,7 @@ unavailable, never substituted.
 Required tables
 -------------------
 
-``royalflushlab.analysis.tables`` produces five LaTeX tables per
+``royalflushlab.analysis.tables`` produces six LaTeX tables per
 comparison cell, per budget, per comparison group (see "Per-budget
 comparison layout" below for where they live and why) -- never per-cell
 alone, since every value in them is anchored to a specific budget's
@@ -165,21 +145,24 @@ reached checkpoint, never ``"last"`` (algorithm names escaped via
 ``royalflushlab.analysis.latex.escape``):
 
 1. ``predictive_quality_table`` -- global-test macro F1, balanced
-   accuracy, weighted F1, accuracy, and loss (mean ± SD, n) as an
-   interval mean up to the budget-reached checkpoint.
-2. ``agent_fairness_table`` -- mean-agent macro F1, worst-agent macro F1,
+   accuracy, weighted F1, accuracy, and loss (mean ± SD, n) when
+   the budget was reached.
+2. ``learning_speed_table`` -- the mean of every evaluation up to the
+   budget, for macro F1, balanced accuracy, and loss. It is not final
+   quality.
+3. ``agent_fairness_table`` -- mean-agent macro F1, worst-agent macro F1,
    agent SD, agent range (local/decentralized methods only; centralized
-   and server models report ``not_applicable``), likewise interval means.
-3. ``communication_efficiency_table`` -- message count, raw bytes, model
+   and server models report ``not_applicable``).
+4. ``communication_efficiency_table`` -- message count, raw bytes, model
    bytes, control bytes at the budget-reached checkpoint, and global-test
-   macro F1 as an interval mean.
-4. ``runtime_sustainability_table`` -- wall time, algorithm time,
+   macro F1.
+5. ``runtime_sustainability_table`` -- wall time, algorithm time,
    instrumentation time, maximum observed RAM/CUDA memory at the
    budget-reached checkpoint (``training_time_seconds`` has no
    per-checkpoint snapshot in the artifacts and is reported
    ``not_applicable`` here), plus the algorithm's energy and CO2-equivalent
    emissions up to that checkpoint.
-5. ``coalition_diagnostics_table`` -- coalition size and churn for
+6. ``coalition_diagnostics_table`` -- coalition size and churn for
    coalition algorithms present in the cell, restricted to snapshots up
    to the budget-reached checkpoint (renders a placeholder note when the
    cell contains none).
@@ -304,7 +287,7 @@ contains one subfolder per comparison group
 (``royalflushlab.analysis.analyze_cmd.BUDGET_GROUPS``), each written
 only when at least two of its members are present in the cell (or at
 least one, for ``global``) and the budget is applicable to at least one
-of them. Every group folder holds that group's 5 required tables (see
+of them. Every group folder holds that group's 6 required tables (see
 "Required tables" above) and its ``plot_worst_vs_mean_agent`` fairness
 plot, both built from budget-anchored summaries, plus:
 

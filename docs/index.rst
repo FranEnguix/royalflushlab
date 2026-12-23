@@ -55,6 +55,7 @@ uncontrolled concurrency.
    artifacts
    checkpoints
    analysis
+   comparison_protocol
 
 .. toctree::
    :maxdepth: 2

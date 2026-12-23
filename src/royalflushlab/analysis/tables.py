@@ -1,4 +1,4 @@
-"""Builds the 5 required LaTeX tables for one comparison cell, plus the
+"""Builds the required LaTeX tables for one comparison cell, plus the
 per-study, per-budget final-results table."""
 
 from __future__ import annotations
@@ -61,11 +61,44 @@ def predictive_quality_table(
         rows.append(row)
     return build_table(
         caption=(
-            f"Predictive quality (global test, mean over the {budget_name} interval) "
+            f"Predictive quality (global test, when the {budget_name} budget was reached) "
             f"-- {group_name}, {cell_label}"
         ),
         label=f"tab:predictive-quality-{budget_name}-{group_name}-{cell_label}",
         column_names=["Algorithm", "F1 macro", "Balanced acc.", "F1 weighted", "Accuracy", "Loss"],
+        rows=rows,
+    )
+
+
+def learning_speed_table(
+    cell_label: str,
+    runs_by_algorithm: dict[str, list[RunSummary]],
+    *,
+    budget_name: str,
+    group_name: str,
+    analysis_seed: int,
+) -> str:
+    """Mean of every evaluation up to the budget, kept apart from final quality."""
+    rows = []
+    for algo_name in sorted(runs_by_algorithm):
+        row = [_escaped_display_name(algo_name)]
+        for metric_name in ("f1_macro", "balanced_accuracy", "loss"):
+            values = [
+                s.test_metrics_interval_mean[metric_name]
+                for s in runs_by_algorithm[algo_name]
+                if metric_name in s.test_metrics_interval_mean
+            ]
+            row.append(
+                format_mean_sd(*_mean_sd_n(values, analysis_seed)) if values else NOT_APPLICABLE
+            )
+        rows.append(row)
+    return build_table(
+        caption=(
+            f"Learning speed (global test, mean of every evaluation up to the {budget_name} "
+            f"budget; not final quality) -- {group_name}, {cell_label}"
+        ),
+        label=f"tab:learning-speed-{budget_name}-{group_name}-{cell_label}",
+        column_names=["Algorithm", "F1 macro", "Balanced acc.", "Loss"],
         rows=rows,
     )
 
@@ -128,7 +161,7 @@ def agent_fairness_table(
         rows.append(row)
     return build_table(
         caption=(
-            f"Agent fairness (global test, mean over the {budget_name} interval) "
+            f"Agent fairness (global test, when the {budget_name} budget was reached) "
             f"-- {group_name}, {cell_label}"
         ),
         label=f"tab:agent-fairness-{budget_name}-{group_name}-{cell_label}",
@@ -190,8 +223,8 @@ def communication_efficiency_table(
         rows.append(row)
     return build_table(
         caption=(
-            f"Communication efficiency (at the {budget_name} checkpoint; F1 macro averaged "
-            f"over that interval) -- {group_name}, {cell_label}"
+            f"Communication efficiency (when the {budget_name} budget was reached) "
+            f"-- {group_name}, {cell_label}"
         ),
         label=f"tab:communication-efficiency-{budget_name}-{group_name}-{cell_label}",
         column_names=[

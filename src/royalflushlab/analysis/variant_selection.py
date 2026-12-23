@@ -1,13 +1,16 @@
-"""Chooses one variant per semantic coalition family from validation results.
+"""Choices made from validation results before the final comparison.
 
-The choice is made on a selection project whose seeds are not reused in the
-final comparison, and never reads a test metric. A candidate is an algorithm
-together with its parameters, so a parameter sweep is covered too.
+Two kinds, both made separately for each workload (dataset and model):
 
-Candidates are ranked within each block (one comparison cell and run seed) by
-macro F1 on the pooled validation data. The lowest mean rank wins, with every
-cell weighted equally; ties go to the higher mean F1, then to the algorithm
-identifier.
+- ``variant``: one winner among the eight SACoaL and SACowaL variants.
+- ``tuning``: the best learning rate and own parameters of every algorithm.
+
+Both are made on projects whose seeds are not reused in the final comparison,
+and never read a test metric. A candidate is an algorithm together with its
+parameters and learning rate. Its score is macro F1 on validation data when the
+budget was reached, averaged over seeds and then over comparison cells, so that
+every data distribution counts the same. The highest mean wins; ties go to the
+lower mean rank, then to the algorithm identifier.
 """
 
 from __future__ import annotations
@@ -21,18 +24,23 @@ from typing import Any
 
 from scipy.stats import rankdata
 
-from royalflushlab.analysis.aggregate import load_budget_run_summary
+from royalflushlab.analysis.aggregate import RunSummary, load_budget_run_summary
 from royalflushlab.analysis.comparison_cell import group_by_cell
 from royalflushlab.analysis.scan import ExperimentRecord
 from royalflushlab.evaluation.metrics import POOLED_VALIDATION_SPLIT
 from royalflushlab.registries.algorithms import ALGORITHM_FAMILIES
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 SELECTION_METRIC = "f1_macro"
-SELECTABLE_FAMILIES: tuple[str, ...] = ("sacoal", "sacowal")
+VARIANT = "variant"
+TUNING = "tuning"
+COALITION_VARIANTS: tuple[str, ...] = (
+    *ALGORITHM_FAMILIES["sacoal"],
+    *ALGORITHM_FAMILIES["sacowal"],
+)
 SELECTION_RULE = (
-    "lowest mean rank within (comparison cell, seed) blocks, cells weighted equally; "
-    "ties by higher mean value, then algorithm identifier"
+    "highest mean validation score when the budget was reached, cells weighted equally; "
+    "ties by lower mean rank, then algorithm identifier"
 )
 
 Block = tuple[str, int]
@@ -40,28 +48,56 @@ Block = tuple[str, int]
 
 
 class SelectionError(ValueError):
-    """Raised when a selection cannot be made, or cannot be applied, fairly."""
+    """Raised when a choice cannot be made, or cannot be applied, fairly."""
 
 
 @dataclass(frozen=True)
 class RankedCandidate:
     algorithm: dict[str, Any]
-    mean_rank: float
     mean_value: float
+    mean_rank: float
     n_blocks: int
 
 
 @dataclass(frozen=True)
 class Selection:
+    kind: str
     project: str
     budget_name: str
     seeds: tuple[int, ...]
-    ranking_by_family: dict[str, tuple[RankedCandidate, ...]]
+    rankings: dict[str, dict[str, tuple[RankedCandidate, ...]]]
+    """Workload label -> group -> candidates, best first. A variant selection has
+    the single group ``variant``; a tuning has one group per algorithm."""
 
-    @property
-    def selected(self) -> dict[str, dict[str, Any]]:
-        """Family -> chosen algorithm (``name`` and ``params``)."""
-        return {family: ranking[0].algorithm for family, ranking in self.ranking_by_family.items()}
+    def chosen(self, workload: str) -> dict[str, dict[str, Any]]:
+        """Group -> chosen algorithm for one workload.
+
+        Raises:
+            SelectionError: if the workload was not part of the project.
+        """
+        if workload not in self.rankings:
+            raise SelectionError(
+                f"Project '{self.project}' made no choice for '{workload}'; it covers "
+                f"{sorted(self.rankings)}."
+            )
+        return {group: ranking[0].algorithm for group, ranking in self.rankings[workload].items()}
+
+
+def workload_label(record: ExperimentRecord) -> str:
+    workload = record.experiment.workload
+    return f"{workload.dataset.name}__{workload.model.name}"
+
+
+def group_by_workload(records: list[ExperimentRecord]) -> dict[str, list[ExperimentRecord]]:
+    groups: dict[str, list[ExperimentRecord]] = defaultdict(list)
+    for record in records:
+        groups[workload_label(record)].append(record)
+    for label, members in groups.items():
+        if len({json.dumps(r.experiment.workload.to_dict(), sort_keys=True) for r in members}) > 1:
+            raise SelectionError(
+                f"'{label}' was run with several dropout or split settings; use one project each."
+            )
+    return dict(sorted(groups.items()))
 
 
 def _candidate_key(algorithm: dict[str, Any]) -> str:
@@ -97,8 +133,8 @@ def rank_candidates(scores: dict[str, dict[Block, float]]) -> list[RankedCandida
     ranked = [
         RankedCandidate(
             algorithm=json.loads(key),
-            mean_rank=_mean_over_cells(ranks[key]),
             mean_value=_mean_over_cells(scores[key]),
+            mean_rank=_mean_over_cells(ranks[key]),
             n_blocks=len(blocks),
         )
         for key in keys
@@ -107,16 +143,27 @@ def rank_candidates(scores: dict[str, dict[Block, float]]) -> list[RankedCandida
         ranked,
         # Rounded so that floating-point noise cannot break a tie.
         key=lambda c: (
-            round(c.mean_rank, 9),
             -round(c.mean_value, 9),
+            round(c.mean_rank, 9),
             _candidate_key(c.algorithm),
         ),
     )
 
 
-def _family_scores(
-    records: list[ExperimentRecord], *, budget_name: str
-) -> dict[str, dict[Block, float]]:
+def _validation_score(summary: RunSummary, run_dir: Path) -> float:
+    """Agent-owned models are scored on every agent's validation data together,
+    which is also the server's validation set."""
+    pooled = summary.aggregation == "agent_mean"
+    metrics = summary.pooled_validation_metrics if pooled else summary.validation_metrics
+    if SELECTION_METRIC not in metrics:
+        raise SelectionError(
+            f"'{run_dir}' has no '{POOLED_VALIDATION_SPLIT if pooled else 'validation'}' metrics. "
+            "It was recorded by an older version and must be run again."
+        )
+    return metrics[SELECTION_METRIC]
+
+
+def _scores(records: list[ExperimentRecord], *, budget_name: str) -> dict[str, dict[Block, float]]:
     scores: dict[str, dict[Block, float]] = defaultdict(dict)
     for cell, cell_records in group_by_cell(records).items():
         for record in cell_records:
@@ -131,119 +178,196 @@ def _family_scores(
                 )
                 if summary is None:
                     raise SelectionError(f"'{run.run_dir}' never reached '{budget_name}'.")
-                if SELECTION_METRIC not in summary.pooled_validation_metrics:
-                    raise SelectionError(
-                        f"'{run.run_dir}' has no '{POOLED_VALIDATION_SPLIT}' metrics. "
-                        "It was recorded by an older version and must be run again."
-                    )
                 if (cell, run.seed) in scores[key]:
                     raise SelectionError(
                         f"Candidate {key} was run twice for seed {run.seed} in the same cell."
                     )
-                scores[key][cell, run.seed] = summary.pooled_validation_metrics[SELECTION_METRIC]
+                scores[key][cell, run.seed] = _validation_score(summary, run.run_dir)
     return dict(scores)
 
 
-def select_variants(
-    records: list[ExperimentRecord], *, project: str, budget_name: str
-) -> Selection:
-    """Rank the candidates of each family present in ``records``."""
-    rankings: dict[str, tuple[RankedCandidate, ...]] = {}
-    seeds: set[int] = set()
-    for family in SELECTABLE_FAMILIES:
-        members = [r for r in records if r.experiment.algorithm.name in ALGORITHM_FAMILIES[family]]
-        if not members:
-            continue
-        rankings[family] = tuple(rank_candidates(_family_scores(members, budget_name=budget_name)))
-        seeds.update(run.seed for record in members for run in record.runs)
-    if not rankings:
+def _seeds(records: list[ExperimentRecord]) -> tuple[int, ...]:
+    return tuple(sorted({run.seed for record in records for run in record.runs}))
+
+
+def select_variant(records: list[ExperimentRecord], *, project: str, budget_name: str) -> Selection:
+    """Choose one of the eight coalition variants for each workload in ``records``."""
+    members = [r for r in records if r.experiment.algorithm.name in COALITION_VARIANTS]
+    if not members:
         raise SelectionError(f"Project '{project}' has no SACoaL or SACowaL experiments.")
     return Selection(
+        kind=VARIANT,
         project=project,
         budget_name=budget_name,
-        seeds=tuple(sorted(seeds)),
-        ranking_by_family=rankings,
+        seeds=_seeds(members),
+        rankings={
+            workload: {VARIANT: tuple(rank_candidates(_scores(group, budget_name=budget_name)))}
+            for workload, group in group_by_workload(members).items()
+        },
+    )
+
+
+def learning_rates(records: list[ExperimentRecord]) -> dict[str, tuple[float, ...]]:
+    """Algorithm name -> the learning rates it was run with, in ascending order."""
+    rates: dict[str, set[float]] = defaultdict(set)
+    for record in records:
+        rates[record.experiment.algorithm.name].add(record.experiment.algorithm_training.lr)
+    return {name: tuple(sorted(values)) for name, values in rates.items()}
+
+
+def _check_equal_tuning(workload: str, records: list[ExperimentRecord]) -> None:
+    if len({json.dumps(r.experiment.training.to_dict(), sort_keys=True) for r in records}) > 1:
+        raise SelectionError(
+            f"'{workload}' has several 'training' settings. List the learning rates next to each "
+            "algorithm's name ('lr'), not under 'training'."
+        )
+    rates = learning_rates(records)
+    if len(set(rates.values())) > 1:
+        listed = "; ".join(f"{name}: {list(values)}" for name, values in sorted(rates.items()))
+        raise SelectionError(
+            f"'{workload}' did not try the same learning rates for every algorithm ({listed})."
+        )
+
+
+def tune_algorithms(
+    records: list[ExperimentRecord], *, project: str, budget_name: str
+) -> Selection:
+    """Choose the learning rate and own parameters of every algorithm, for each workload.
+
+    Raises:
+        SelectionError: if the algorithms did not all try the same learning rates.
+    """
+    if not records:
+        raise SelectionError(f"Project '{project}' has no successful experiments.")
+    rankings: dict[str, dict[str, tuple[RankedCandidate, ...]]] = {}
+    for workload, group in group_by_workload(records).items():
+        _check_equal_tuning(workload, group)
+        by_algorithm: dict[str, dict[str, dict[Block, float]]] = defaultdict(dict)
+        for key, values in _scores(group, budget_name=budget_name).items():
+            by_algorithm[json.loads(key)["name"]][key] = values
+        rankings[workload] = {
+            name: tuple(rank_candidates(by_algorithm[name])) for name in sorted(by_algorithm)
+        }
+    return Selection(
+        kind=TUNING,
+        project=project,
+        budget_name=budget_name,
+        seeds=_seeds(records),
+        rankings=rankings,
     )
 
 
 def write_selection(path: Path, selection: Selection) -> None:
     payload = {
         "schema_version": SCHEMA_VERSION,
+        "kind": selection.kind,
         "project": selection.project,
         "budget": selection.budget_name,
         "metric": SELECTION_METRIC,
-        "split": POOLED_VALIDATION_SPLIT,
         "rule": SELECTION_RULE,
         "seeds": list(selection.seeds),
-        "selected": selection.selected,
-        "ranking": {
-            family: [
-                {
-                    "algorithm": c.algorithm,
-                    "mean_rank": c.mean_rank,
-                    "mean_value": c.mean_value,
-                    "n_blocks": c.n_blocks,
-                }
-                for c in ranking
-            ]
-            for family, ranking in selection.ranking_by_family.items()
+        "chosen": {workload: selection.chosen(workload) for workload in selection.rankings},
+        "rankings": {
+            workload: {
+                group: [
+                    {
+                        "algorithm": c.algorithm,
+                        "mean_value": c.mean_value,
+                        "mean_rank": c.mean_rank,
+                        "n_blocks": c.n_blocks,
+                    }
+                    for c in ranking
+                ]
+                for group, ranking in groups.items()
+            }
+            for workload, groups in selection.rankings.items()
         },
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
 
-def read_selection(path: Path) -> Selection:
+def read_selection(path: Path, *, kind: str) -> Selection:
     """Load a file written by :func:`write_selection`.
 
     Raises:
-        SelectionError: if the file is missing or is not a valid selection.
+        SelectionError: if the file is missing, invalid, or of another kind.
     """
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
         if payload["schema_version"] != SCHEMA_VERSION:
-            raise SelectionError(f"'{path}' has an unsupported schema version.")
+            raise SelectionError(
+                f"'{path}' was written by an older version; repeat the choice with this one."
+            )
+        if payload["kind"] != kind:
+            raise SelectionError(f"'{path}' is a {payload['kind']} file, not a {kind} one.")
         return Selection(
+            kind=payload["kind"],
             project=payload["project"],
             budget_name=payload["budget"],
             seeds=tuple(payload["seeds"]),
-            ranking_by_family={
-                family: tuple(RankedCandidate(**candidate) for candidate in ranking)
-                for family, ranking in payload["ranking"].items()
+            rankings={
+                workload: {
+                    group: tuple(RankedCandidate(**candidate) for candidate in ranking)
+                    for group, ranking in groups.items()
+                }
+                for workload, groups in payload["rankings"].items()
             },
         )
     except (OSError, json.JSONDecodeError, KeyError, TypeError) as exc:
         raise SelectionError(f"'{path}' is not a readable selection file: {exc}") from exc
 
 
-def check_final_comparison(selection: Selection, records: list[ExperimentRecord]) -> None:
-    """Raise unless ``records`` are a fair final comparison for ``selection``:
-    new seeds only, and every chosen variant run with its frozen parameters."""
-    reused = sorted({run.seed for r in records for run in r.runs} & set(selection.seeds))
-    if reused:
-        raise SelectionError(
-            f"Seeds {reused} were already used to choose the variants. "
-            "Run the final comparison with new seeds."
-        )
-    for algorithm in selection.selected.values():
-        found = [
-            r.experiment.algorithm.to_dict()
-            for r in records
-            if r.experiment.algorithm.name == algorithm["name"]
-        ]
-        if not found:
-            raise SelectionError(f"The chosen variant '{algorithm['name']}' was not run.")
-        if any(_candidate_key(f) != _candidate_key(algorithm) for f in found):
+def comparison_members(
+    selection: Selection | None, workload: str, present: list[str]
+) -> tuple[str, ...]:
+    """``present`` without the coalition variants that were not chosen for ``workload``."""
+    if selection is None:
+        return tuple(present)
+    chosen = selection.chosen(workload)[VARIANT]["name"]
+    return tuple(name for name in present if name == chosen or name not in COALITION_VARIANTS)
+
+
+def _without_lr(algorithm: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in algorithm.items() if key != "lr"}
+
+
+def check_final_comparison(
+    records: list[ExperimentRecord], *, selection: Selection | None, tuning: Selection | None
+) -> None:
+    """Raise unless ``records`` are a fair final comparison: new seeds only, the
+    chosen variant with its frozen parameters, and every algorithm as tuned."""
+    seeds = set(_seeds(records))
+    for choice in (selection, tuning):
+        if choice is not None and (reused := sorted(seeds & set(choice.seeds))):
             raise SelectionError(
-                f"'{algorithm['name']}' was run with parameters other than the chosen ones: "
-                f"{algorithm.get('params', {})}."
+                f"Seeds {reused} were already used in the project '{choice.project}'. "
+                "Run the final comparison with new seeds."
             )
-
-
-def final_comparison_members(selection: Selection, present: list[str]) -> tuple[str, ...]:
-    """``present`` without the variants that were not chosen."""
-    chosen = {algorithm["name"] for algorithm in selection.selected.values()}
-    dropped = {
-        name for family in selection.selected for name in ALGORITHM_FAMILIES[family]
-    } - chosen
-    return tuple(name for name in present if name not in dropped)
+    for workload, members in group_by_workload(records).items():
+        run = [r.experiment.algorithm.to_dict() for r in members]
+        if selection is not None:
+            variant = selection.chosen(workload)[VARIANT]
+            found = [a for a in run if a["name"] == variant["name"]]
+            if not found:
+                raise SelectionError(f"'{workload}': '{variant['name']}' was chosen but not run.")
+            # The learning rate is chosen later, by the tuning.
+            if any(_without_lr(a) != _without_lr(variant) for a in found):
+                raise SelectionError(
+                    f"'{workload}': '{variant['name']}' was run with parameters other than the "
+                    f"chosen ones: {variant.get('params', {})}."
+                )
+        if tuning is not None:
+            tuned = tuning.chosen(workload)
+            compared = comparison_members(selection, workload, sorted({a["name"] for a in run}))
+            for algorithm in run:
+                name = algorithm["name"]
+                if name not in compared:
+                    continue
+                if name not in tuned:
+                    raise SelectionError(f"'{workload}': '{name}' was never tuned.")
+                if algorithm != tuned[name]:
+                    raise SelectionError(
+                        f"'{workload}': '{name}' was not run as tuned. Expected {tuned[name]}, "
+                        f"found {algorithm}."
+                    )
