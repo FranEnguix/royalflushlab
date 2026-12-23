@@ -15,7 +15,6 @@ import ast
 import itertools
 import uuid
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 import networkx as nx
@@ -27,8 +26,9 @@ from royalflushlab.config.schemas.experiment import CONCRETE_SCHEMA_VERSION, Con
 from royalflushlab.config.schemas.project_runtime import ProjectConfig, RuntimeConfig
 from royalflushlab.config.schemas.topology import TopologyConfig
 from royalflushlab.registries.algorithms import get_algorithm_info
-from royalflushlab.topology.build import TopologyBuildError, build_topology
-from royalflushlab.topology.custom import CustomTopologyError, load_custom_graph
+from royalflushlab.topology.build import TopologyBuildError
+from royalflushlab.topology.configured import build_configured_graph
+from royalflushlab.topology.custom import CustomTopologyError
 
 _GRID_EXPRESSION_BINOPS: dict[type, Any] = {
     ast.Add: lambda a, b: a + b,
@@ -44,7 +44,7 @@ _GRID_EXPRESSION_BINOPS: dict[type, Any] = {
 # 'graph_diameter' for a topology-free algorithm) is a clear
 # ConfigValidationError, never a silent passthrough that would surface as a
 # confusing type error much later.
-_RESERVED_GRID_EXPRESSION_NAMES = ("num_agents", "graph_diameter")
+_RESERVED_GRID_EXPRESSION_NAMES = ("num_agents", "graph_diameter", "num_edges")
 
 
 def _eval_grid_expression_ast(node: ast.expr, *, bindings: dict[str, int]) -> int:
@@ -106,6 +106,26 @@ def _resolve_grid_expressions(node: Any, *, bindings: dict[str, int]) -> Any:
     return _resolve_grid_expression(node, bindings=bindings)
 
 
+def _mentions(node: Any, name: str) -> bool:
+    """Whether any string nested in ``node`` refers to ``name``."""
+    if isinstance(node, dict):
+        return any(_mentions(value, name) for value in node.values())
+    if isinstance(node, list):
+        return any(_mentions(value, name) for value in node)
+    return isinstance(node, str) and name in node
+
+
+def _resolve_num_edges(topo_raw: dict[str, Any], *, num_agents: int) -> int:
+    """Connections in one resolved topology, to bind ``num_edges``. Rewiring a
+    ``small_world`` graph moves connections without adding or removing any, so
+    this holds for every seed of a ``per_run`` topology too."""
+    try:
+        graph = build_configured_graph(TopologyConfig.from_dict(topo_raw), num_agents=num_agents)
+    except (TopologyBuildError, CustomTopologyError) as exc:
+        raise ConfigValidationError(f"Cannot resolve num_edges: {exc}") from exc
+    return int(graph.number_of_edges())
+
+
 def _resolve_graph_diameter(topo_raw: dict[str, Any], *, num_agents: int) -> int:
     """Builds the concrete graph for one resolved topology definition
     (deterministic given ``(name/path, num_agents, k, p, seed)``, no disk
@@ -129,14 +149,7 @@ def _resolve_graph_diameter(topo_raw: dict[str, Any], *, num_agents: int) -> int
             "which has exactly one resolved graph_diameter-derived value for every seed."
         )
     try:
-        if topology.source == "custom":
-            assert topology.path is not None
-            graph = load_custom_graph(Path(topology.path), expected_num_agents=num_agents)
-        else:
-            assert topology.name is not None
-            graph = build_topology(
-                topology.name, num_agents, k=topology.k, p=topology.p, seed=topology.seed
-            )
+        graph = build_configured_graph(topology, num_agents=num_agents)
     except (TopologyBuildError, CustomTopologyError) as exc:
         raise ConfigValidationError(f"Cannot resolve graph_diameter: {exc}") from exc
     return int(nx.diameter(graph))
@@ -312,7 +325,13 @@ def expand_grid(raw: Any) -> GridExpansionResult:
                     # they cannot be resolved before the topology loop even
                     # starts (unlike num_agents, which is always known).
                     bindings: dict[str, int] = {"num_agents": num_agents_val}
-                    if topo_raw is not None:
+                    # Bound only when used: a per_run topology has no single
+                    # diameter, and must still be accepted without one.
+                    if topo_raw is not None and _mentions(raw_algo_raw, "num_edges"):
+                        bindings["num_edges"] = _resolve_num_edges(
+                            topo_raw, num_agents=num_agents_val
+                        )
+                    if topo_raw is not None and _mentions(raw_algo_raw, "graph_diameter"):
                         bindings["graph_diameter"] = _resolve_graph_diameter(
                             topo_raw, num_agents=num_agents_val
                         )

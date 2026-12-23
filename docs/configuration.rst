@@ -24,7 +24,10 @@ and ``grid``. Everything a study can sweep lives under ``grid``:
   graph (see :doc:`topology`); omitted entirely when every swept algorithm
   is topology-free.
 - ``algorithm``: a list of algorithm entries, either a bare name
-  (``local``) or ``{name: ..., params: {...}}``.
+  (``local``) or ``{name: ..., params: {...}, lr: ...}``. The optional ``lr``
+  replaces ``training.lr`` for that algorithm. Algorithms with different ``lr``
+  values stay in the same comparison cell, which is what a comparison of tuned
+  algorithms needs.
 
 ``runtime.runs`` is a repeat count, not a grid dimension: repeated runs
 (one per seed, ``base_seed, base_seed + 1, ..., base_seed + runs - 1``) are
@@ -53,8 +56,8 @@ algorithms (``local``, ``centralized``, ``fedavg``, ``fedprox``) are
 expanded exactly once regardless of how many topology alternatives are
 swept.
 
-``num_agents``/``graph_diameter``-derived expressions
-----------------------------------------------------------
+Expressions over ``num_agents``, ``graph_diameter``, and ``num_edges``
+-----------------------------------------------------------------------
 
 Anywhere a plain integer is expected (an algorithm's ``params``, e.g.
 ``consensus_iterations``, or a topology field, e.g. ``k``), a quoted
@@ -67,10 +70,10 @@ so this can never evaluate arbitrary code. A malformed expression, or one
 that references a name unavailable in its context, is reported as a
 skipped combination, the same as any other invalid combination, rather
 than raising. A value that is not a string, or a string that mentions
-neither bindable name at all (e.g. ``similarity_function: cosine``),
+no bindable name at all (e.g. ``similarity_function: cosine``),
 passes through completely unchanged.
 
-Two names may be bound:
+Three names may be bound:
 
 - ``num_agents`` -- always available, resolved as soon as this
   combination's concrete ``num_agents`` value is known
@@ -90,6 +93,10 @@ Two names may be bound:
   exactly one resolved value shared by every seed) is reported as a
   skipped combination with a clear reason, never silently resolved to an
   unrepresentative value.
+- ``num_edges`` -- the number of connections in the topology, available for the
+  same algorithms. It is the same for every seed of a ``per_run`` topology. Use
+  it to match the communication of synchronous and asynchronous algorithms (see
+  :doc:`comparison_protocol`).
 
 Validation and invalid combinations
 --------------------------------------
@@ -105,6 +112,10 @@ By default, expansion is **transactional**: if any combination is invalid,
 ``queue/`` is left completely unchanged and every invalid combination is
 reported. ``rfl expand --skip-invalid`` writes the valid combinations and
 reports every skipped one instead.
+
+Expansion also warns about valid grids that would not compare algorithms fairly:
+``consensus_iterations`` that make the synchronous and asynchronous algorithms
+communicate different amounts, and networks where ``col`` never converges.
 
 Concrete experiment YAML
 --------------------------

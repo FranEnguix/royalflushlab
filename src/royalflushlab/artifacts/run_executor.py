@@ -99,7 +99,7 @@ def _build_algorithm(
     params = dict(experiment.algorithm.params)
     common: dict[str, Any] = {
         "model_config": experiment.workload.model,
-        "training_config": experiment.training,
+        "training_config": experiment.algorithm_training,
         "input_shape": input_shape,
         "num_classes": num_classes,
         "run_seed": run_seed,
@@ -603,7 +603,11 @@ def execute_run(
 
     algo_info_applicable = algo_info.applicable_budgets
     budget_controller = BudgetController(
-        targets=experiment.budgets, applicable_budgets=algo_info_applicable, clock=algo_clock
+        targets=experiment.budgets.resolve(
+            training_pool_size=sum(len(split.train_indices) for split in agent_splits)
+        ),
+        applicable_budgets=algo_info_applicable,
+        clock=algo_clock,
     )
 
     # Independent of the training_examples budget counter below: this tracks
@@ -771,7 +775,7 @@ def execute_run(
                         budget_name=kind,
                         checkpoint_id=checkpoint_id,
                         model=model,
-                        target=float(getattr(experiment.budgets, kind)),
+                        target=float(getattr(budget_controller.targets, kind)),
                         actual=budget_controller.counters.value(kind),
                         global_round=global_round,
                         local_round=local_round,

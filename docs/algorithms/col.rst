@@ -38,6 +38,16 @@ simultaneously across all agents from the previous interaction's values
 (so the update is order-independent and average-preserving:
 :math:`\Theta^{(r,h+1)} = P\,\Theta^{(r,h)}` with :math:`P = I - \epsilon L_G` symmetric doubly stochastic).
 
+Networks where it does not converge
+--------------------------------------
+
+``1 / max_degree`` is at the stability limit of this update. On a bipartite
+network where every agent has the same number of neighbors, such as a ring with
+an even number of agents, the models oscillate between two groups and never
+agree. ``rfl expand`` warns about these networks. The step size is kept as
+defined: ``1 / (max_degree + 1)`` would converge, but on every network where all
+agents have the same number of neighbors it is exactly :doc:`cowl`.
+
 - **Model ownership**: one model per agent.
 - **Communication**: at every consensus interaction, every agent sends its
   model and its current ``epsilon`` to every neighbor

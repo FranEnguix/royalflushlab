@@ -9,6 +9,7 @@ import typer
 import yaml
 
 from royalflushlab.config.errors import ConfigValidationError
+from royalflushlab.config.fairness import fairness_warnings
 from royalflushlab.config.grid import expand_grid
 
 
@@ -74,6 +75,8 @@ def run_expand(*, grid: Path, queue: Path, skip_invalid: bool) -> None:
             staged_path.replace(final_path)
 
     typer.echo(f"Wrote {len(result.valid)} concrete experiment(s) to '{queue}'.")
+    for warning in fairness_warnings(result.valid):
+        typer.echo(f"Warning: {warning}", err=True)
     if result.skipped:
         typer.echo(f"Skipped {len(result.skipped)} invalid combination(s):")
         for label, reason in result.skipped:

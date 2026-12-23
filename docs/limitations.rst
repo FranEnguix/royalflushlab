@@ -20,6 +20,10 @@ Communication model
   ``selection_role``/``selected_set`` field, deferred unless
   coalition-policy auditing becomes a research objective.
 
+- Payload sizes count trained weights only. The running statistics of batch
+  normalization (``mobilenet_v3_small``) are averaged with the model but add a
+  small amount that is not counted.
+
 Timing and reproducibility
 --------------------------------
 
@@ -123,6 +127,12 @@ Execution model
 
 Comparability constraints
 -------------------------------
+
+- Matching ``consensus_iterations`` makes synchronous and asynchronous
+  algorithms send about the same amount per local training, not exactly the
+  same. An asynchronous run reaches its budget while some agents are still
+  between two trainings, and the coalition variants send one extra exchange
+  during their bootstrap.
 
 - Results recorded before ``initial_weights`` existed are not comparable with
   newer ones: only the coalition algorithms gave every agent the same starting

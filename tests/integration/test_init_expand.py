@@ -63,6 +63,7 @@ def test_expand_authoritative_template_produces_ninety_six_experiments(tmp_path:
 
     files = sorted(queue_dir.glob("*.yml"))
     assert len(files) == 96
+    assert "Warning" not in result.output
 
     algorithms_seen = set()
     datasets_seen = set()
@@ -82,7 +83,9 @@ def test_expand_authoritative_template_produces_ninety_six_experiments(tmp_path:
         if isinstance(raw["algorithm"], dict):
             for param_value in raw["algorithm"].get("params", {}).values():
                 assert not isinstance(param_value, str) or (
-                    "num_agents" not in param_value and "graph_diameter" not in param_value
+                    "num_agents" not in param_value
+                    and "graph_diameter" not in param_value
+                    and "num_edges" not in param_value
                 )
         if "topology" in raw:
             assert isinstance(raw["topology"]["k"], int)

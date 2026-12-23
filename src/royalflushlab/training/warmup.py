@@ -42,7 +42,7 @@ def warm_up(
         model,
         features=dataset.train_features[:num_samples],
         labels=dataset.train_labels[:num_samples],
-        training=experiment.training,
+        training=experiment.algorithm_training,
         epochs=1,
         run_seed=run_seed,
         owner_id=WARMUP_OWNER_ID,

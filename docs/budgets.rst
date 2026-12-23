@@ -12,7 +12,7 @@ The four budgets
 .. code-block:: yaml
 
    budgets:
-     training_examples: 1600000
+     training_passes: 30
      algorithm_time_seconds: 600
      communication_bytes: 1000000000
      message_count: 10000
@@ -21,7 +21,13 @@ The four budgets
   summed across every model owner (not a step/round count, which would be
   ambiguous once compared across experiments with different ``batch_size``
   values -- one "step" is one minibatch update regardless of how many
-  examples it contains).
+  examples it contains). Give it as ``training_passes``, a number of passes
+  over the run's training data, or directly as ``training_examples``. With
+  passes, algorithms that work in whole rounds stop exactly on the budget, and
+  asynchronous ones at most one local training later. An absolute number that is
+  not a multiple of a round lets the round-based algorithms train longer than
+  the asynchronous ones. ``training_passes`` must be a multiple of
+  ``local_epochs``.
 - ``algorithm_time_seconds``: pausable algorithm-time (see below).
 - ``communication_bytes``: total raw application-level payload bytes sent.
 - ``message_count``: total unidirectional payload transmissions.

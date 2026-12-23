@@ -96,7 +96,10 @@ grid:
   # computation, CSV writes, and model-checkpoint serialization. Actual
   # end-to-end wall time is still logged separately.
   budgets:
-    training_examples: 1600000
+    # Passes over the training data. Every synchronous algorithm stops exactly
+    # here, and an asynchronous one at most one local training later. Use
+    # training_examples instead to give an absolute number.
+    training_passes: 30
     algorithm_time_seconds: 600
     communication_bytes: 1000000000
     message_count: 10000
@@ -147,23 +150,32 @@ grid:
       params:
         consensus_iterations: "num_agents * 2"
 
+    # Asynchronous algorithms: one iteration contacts a single neighbor, while
+    # a synchronous one contacts all of them. "2 * num_edges" sends as many
+    # models per local training as "num_agents * 2" does above. In general,
+    # multiply the synchronous value by num_edges and divide by num_agents.
+    # rfl expand warns when the two are not matched.
+    #
+    # Any algorithm can also have its own learning rate, next to its name, for
+    # example {name: fedavg, lr: 0.003}. It replaces training.lr.
+
     # Asynchronous Consensus-learning
     - name: acol
       params:
-        consensus_iterations: "num_agents * 2"
+        consensus_iterations: "2 * num_edges"
         consensus_step_warmup_iterations: "num_agents * 5"
 
     # Asynchronous Consensus-weighted learning
     - name: acowl
       params:
-        consensus_iterations: "num_agents * 2"
+        consensus_iterations: "2 * num_edges"
 
     # Asynchronous coalition-based Consensus-learning (Sim- prioritizes the
     # most compatible neighbors, Dis- the least compatible; same epsilon
     # consensus + consensus-step warmup as col/acol either way)
     - name: sim_sacoal_kappa
       params:
-        consensus_iterations: "num_agents * 2"
+        consensus_iterations: "2 * num_edges"
         consensus_step_warmup_iterations: "num_agents * 5"
         bootstrap_epochs: 1
         similarity_function: cosine
@@ -172,7 +184,7 @@ grid:
 
     - name: dis_sacoal_kappa
       params:
-        consensus_iterations: "num_agents * 2"
+        consensus_iterations: "2 * num_edges"
         consensus_step_warmup_iterations: "num_agents * 5"
         bootstrap_epochs: 1
         similarity_function: cosine
@@ -181,7 +193,7 @@ grid:
 
     - name: sim_sacoal_tau
       params:
-        consensus_iterations: "num_agents * 2"
+        consensus_iterations: "2 * num_edges"
         consensus_step_warmup_iterations: "num_agents * 5"
         bootstrap_epochs: 1
         similarity_function: cosine
@@ -190,7 +202,7 @@ grid:
 
     - name: dis_sacoal_tau
       params:
-        consensus_iterations: "num_agents * 2"
+        consensus_iterations: "2 * num_edges"
         consensus_step_warmup_iterations: "num_agents * 5"
         bootstrap_epochs: 1
         similarity_function: cosine
@@ -201,7 +213,7 @@ grid:
     # above; MH pairwise weight as cowl/acowl, no consensus-step warmup)
     - name: sim_sacowal_kappa
       params:
-        consensus_iterations: "num_agents * 2"
+        consensus_iterations: "2 * num_edges"
         bootstrap_epochs: 1
         similarity_function: cosine
         intra_coalition_probability: 0.8
@@ -209,7 +221,7 @@ grid:
 
     - name: dis_sacowal_kappa
       params:
-        consensus_iterations: "num_agents * 2"
+        consensus_iterations: "2 * num_edges"
         bootstrap_epochs: 1
         similarity_function: cosine
         intra_coalition_probability: 0.8
@@ -217,7 +229,7 @@ grid:
 
     - name: sim_sacowal_tau
       params:
-        consensus_iterations: "num_agents * 2"
+        consensus_iterations: "2 * num_edges"
         bootstrap_epochs: 1
         similarity_function: cosine
         intra_coalition_probability: 0.8
@@ -225,7 +237,7 @@ grid:
 
     - name: dis_sacowal_tau
       params:
-        consensus_iterations: "num_agents * 2"
+        consensus_iterations: "2 * num_edges"
         bootstrap_epochs: 1
         similarity_function: cosine
         intra_coalition_probability: 0.8

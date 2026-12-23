@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from royalflushlab.config.schemas._util import check_keys, require_mapping, require_positive_int
@@ -49,6 +49,13 @@ class ConcreteExperiment:
     algorithm: AlgorithmConfig
     evaluation_policy: EvaluationPolicy
     topology: TopologyConfig | None = None
+
+    @property
+    def algorithm_training(self) -> TrainingConfig:
+        """The training configuration with this algorithm's own learning rate, if it has one."""
+        if self.algorithm.lr is None:
+            return self.training
+        return replace(self.training, lr=self.algorithm.lr)
 
     def to_dict(self) -> dict[str, Any]:
         d: dict[str, Any] = {
@@ -118,6 +125,17 @@ class ConcreteExperiment:
                 "a smaller trainable pool."
             )
 
+        training = TrainingConfig.from_dict(mapping["training"], context=f"{context}.training")
+        budgets = BudgetsConfig.from_dict(mapping["budgets"], context=f"{context}.budgets")
+        if budgets.training_passes is not None and budgets.training_passes % training.local_epochs:
+            from royalflushlab.config.errors import ConfigValidationError
+
+            raise ConfigValidationError(
+                f"{context}: training_passes ({budgets.training_passes}) must be a multiple of "
+                f"local_epochs ({training.local_epochs}), or synchronous algorithms would train "
+                "past the budget."
+            )
+
         return cls(
             schema_version=require_positive_int(
                 mapping["schema_version"], name="schema_version", context=context
@@ -130,8 +148,8 @@ class ConcreteExperiment:
                 mapping["data_distribution"], context=f"{context}.data_distribution"
             ),
             num_agents=num_agents,
-            training=TrainingConfig.from_dict(mapping["training"], context=f"{context}.training"),
-            budgets=BudgetsConfig.from_dict(mapping["budgets"], context=f"{context}.budgets"),
+            training=training,
+            budgets=budgets,
             algorithm=algorithm,
             evaluation_policy=EvaluationPolicy(**mapping["evaluation_policy"]),
             topology=topology,

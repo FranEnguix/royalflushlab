@@ -45,6 +45,8 @@ class BudgetController:
         unknown = set(applicable_budgets) - set(BUDGET_NAMES)
         if unknown:
             raise ValueError(f"Unknown applicable budget name(s): {sorted(unknown)}")
+        if "training_examples" in applicable_budgets and targets.training_examples is None:
+            raise ValueError("Resolve training_passes before building the controller.")
         self.targets = targets
         self.applicable_budgets = frozenset(applicable_budgets)
         self._clock = clock
