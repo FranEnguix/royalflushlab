@@ -63,14 +63,14 @@ Verify CUDA is visible to PyTorch:
 
    python -c "import torch; print(torch.cuda.is_available())"
 
-The ``runtime.device`` field in an experiment grid accepts ``auto``
-(CUDA if available, else CPU), ``cpu``, ``cuda``, or ``mps``.
+The ``runtime.device`` field in an experiment grid accepts ``auto``,
+``cpu``, ``cuda``, or ``mps``. ``auto`` uses CUDA if available, then the GPU
+of an Apple silicon Mac (``mps``, which works with the standard PyTorch
+build), then the CPU.
 
-On a Mac with Apple silicon, ``mps`` runs on the built-in GPU with the
-standard PyTorch build. It must be requested by name: ``auto`` uses the CPU
-on a Mac, because a small model can be slower on the GPU. Time a short run
-on both before choosing, and use one device for a whole study, since time
-and energy are not comparable across devices.
+Use one device for a whole study, since results, time, and energy are not
+comparable across devices. If a study runs on several machines, name the
+device instead of using ``auto``.
 
 Verifying the installation
 ---------------------------

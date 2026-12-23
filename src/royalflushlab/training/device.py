@@ -10,8 +10,7 @@ import torch
 def resolve_device(policy: str) -> torch.device:
     """Device for a ``runtime.device`` policy.
 
-    ``auto`` never picks an Apple GPU: small models can be slower on it, and
-    its times and energy are not comparable with those of a CPU run.
+    ``auto`` prefers CUDA, then an Apple GPU, then the CPU.
     """
     if policy == "mps":
         if not torch.backends.mps.is_available():
@@ -21,7 +20,11 @@ def resolve_device(policy: str) -> torch.device:
         return torch.device("cuda")
     if policy == "cpu":
         return torch.device("cpu")
-    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    if torch.backends.mps.is_available():
+        return torch.device("mps")
+    return torch.device("cpu")
 
 
 def synchronize(device: torch.device) -> None:

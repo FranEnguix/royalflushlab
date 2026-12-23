@@ -37,7 +37,8 @@ Root-level files
    separate ``experiment_config.csv``).
 
 ``metadata.csv``
-   A long key-value table of environment and package metadata. Contains
+   A long key-value table of environment and package metadata. The
+   ``runtime``/``device`` row names the device that ``auto`` chose. Contains
    no Git commit identifiers or checksums.
 
 ``classes.csv``

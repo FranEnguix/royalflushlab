@@ -20,14 +20,13 @@ def test_mps_policy_fails_clearly_without_an_apple_gpu() -> None:
         resolve_device("mps")
 
 
-def test_auto_never_selects_the_apple_gpu() -> None:
-    with patch(AVAILABLE, return_value=True), patch("torch.cuda.is_available", return_value=False):
-        assert resolve_device("auto") == torch.device("cpu")
-
-
-def test_auto_prefers_cuda() -> None:
-    with patch("torch.cuda.is_available", return_value=True):
-        assert resolve_device("auto") == torch.device("cuda")
+@pytest.mark.parametrize(
+    ("cuda", "mps", "expected"),
+    [(True, True, "cuda"), (True, False, "cuda"), (False, True, "mps"), (False, False, "cpu")],
+)
+def test_auto_prefers_cuda_then_mps_then_cpu(cuda: bool, mps: bool, expected: str) -> None:
+    with patch("torch.cuda.is_available", return_value=cuda), patch(AVAILABLE, return_value=mps):
+        assert resolve_device("auto") == torch.device(expected)
 
 
 @pytest.mark.parametrize(

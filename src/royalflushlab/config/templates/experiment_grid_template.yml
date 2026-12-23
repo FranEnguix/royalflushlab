@@ -30,7 +30,7 @@ project:
   description: "CFL and DFL algorithm comparison."
 
 runtime:
-  device: auto       # auto (cuda if available, else cpu), cpu, cuda, or mps (Apple GPU)
+  device: auto       # auto (cuda, else mps, else cpu), cpu, cuda, or mps (Apple GPU)
   base_seed: 42
   runs: 5            # run seeds: 42, 43, 44, 45, 46
 

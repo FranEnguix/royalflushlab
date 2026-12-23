@@ -11,6 +11,7 @@ import psutil
 import torch
 
 from royalflushlab.artifacts.csv_io import json_field, write_csv
+from royalflushlab.training.device import resolve_device
 
 FIELDNAMES = ["scope", "key", "value_json"]
 
@@ -61,6 +62,7 @@ def collect_metadata_rows(
     add("system", "architecture", platform.machine())
 
     add("carbon_tracking", "device_policy", device_policy)
+    add("runtime", "device", resolve_device(device_policy).type)
     add("resource_monitoring", "resource_sampling_policy", resource_sampling_policy)
 
     return rows
