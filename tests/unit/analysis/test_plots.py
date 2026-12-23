@@ -16,13 +16,12 @@ from royalflushlab.analysis.plots import (
     plot_learning_curves_by_distribution,
     plot_message_composition,
     plot_metric_over_axis,
-    plot_neighbor_evolution,
     plot_per_class_f1,
     plot_reached_budget_distribution,
-    plot_resource_usage_up_to_budget,
     plot_robustness_to_heterogeneity,
     plot_round_duration,
 )
+from royalflushlab.analysis.resource_plots import plot_resource_usage_up_to_budget
 from royalflushlab.analysis.scan import ExperimentRecord, RunRecord
 from royalflushlab.analysis.trajectories import TrajectoryPoint
 from tests.unit.analysis._helpers import RING_TOPOLOGY, build_experiment, populate_output_tree
@@ -360,49 +359,6 @@ def test_write_figure_produces_both_png_and_html(tmp_path: Path) -> None:
     assert "plotly" in output_path.with_suffix(".html").read_text(encoding="utf-8").lower()
 
 
-def test_plot_neighbor_evolution_reads_active_neighbor_counts(tmp_path: Path) -> None:
-    run_dir = tmp_path / "run_seed1"
-    (run_dir / "common").mkdir(parents=True)
-    header = (
-        "run_id,agent_id,global_round,local_round,consensus_iteration,updated_at_utc,"
-        "algorithm_elapsed_seconds,wall_time_seconds,change_type,neighbors_json\n"
-    )
-    rows = (
-        'run_seed1,a1,0,,0,2026-01-01T00:00:00Z,0.0,0.0,initial,"[""a2"",""a3""]"\n'
-        'run_seed1,a2,0,,0,2026-01-01T00:00:00Z,0.0,0.0,initial,"[""a1""]"\n'
-    )
-    (run_dir / "common" / "neighbors.csv").write_text(header + rows, encoding="utf-8")
-
-    experiment = build_experiment("exp-1", algorithm="local")
-    record = ExperimentRecord(
-        experiment_id="exp-1",
-        experiment=experiment,
-        experiment_dir=tmp_path,
-        runs=(RunRecord(seed=1, run_dir=run_dir),),
-    )
-
-    captured: list[Any] = []
-
-    def fake_write_image(self, path: str) -> None:
-        captured.append(self)
-        Path(path).write_bytes(b"")
-
-    with patch("plotly.graph_objects.Figure.write_image", fake_write_image):
-        plot_neighbor_evolution({"col": record}, output_path=tmp_path / "plot.png")
-
-    assert captured
-    figure = captured[0]
-    trace_names = {trace.name for trace in figure.data}
-    # Algorithm display name ("CoL", not "col") and agent id as a Unicode
-    # subscript ("a₁", not "a1") -- reliable mixed with plain text, unlike
-    # the LaTeX "$a_1$" form used for GML/pyvis node labels.
-    assert "CoL/a₁/seed1" in trace_names
-    assert "CoL/a₂/seed1" in trace_names
-    sizes_by_name = {trace.name: list(trace.y) for trace in figure.data}
-    assert sizes_by_name["CoL/a₁/seed1"] == [2]  # a1 has 2 neighbors
-    assert sizes_by_name["CoL/a₂/seed1"] == [1]  # a2 has 1 neighbor
-
-
 def test_sd_band_leaves_a_gap_at_points_with_undefined_sd() -> None:
     # A point with n < 2 has an unknown SD, not a zero one, so the shaded
     # band must not bridge across it as a zero-width pinch point -- it
@@ -605,10 +561,10 @@ def test_plot_resource_usage_up_to_budget_excludes_samples_beyond_cutoff(tmp_pat
     figure = captured[0]
     cpu_trace = next(t for t in figure.data if t.name == "Mean CPU utilization (%)")
     assert list(cpu_trace.y) == pytest.approx([1.0])  # only the pre-cutoff sample counts
-    rss_trace = next(t for t in figure.data if t.name == "Max RAM used (bytes)")
-    assert list(rss_trace.y) == [1_000.0]  # only the pre-cutoff sample counts
-    gpu_trace = next(t for t in figure.data if t.name == "Max GPU memory allocated (bytes)")
-    assert list(gpu_trace.y) == [100.0]
+    rss_trace = next(t for t in figure.data if t.name == "Max RAM used (MB)")
+    assert list(rss_trace.y) == [0.001]  # only the pre-cutoff sample counts
+    gpu_trace = next(t for t in figure.data if t.name == "Max GPU memory allocated (MB)")
+    assert list(gpu_trace.y) == [0.0001]
 
 
 def test_plot_resource_usage_up_to_budget_omits_gpu_trace_on_cpu_only_device(
@@ -653,8 +609,8 @@ def test_plot_resource_usage_up_to_budget_omits_gpu_trace_on_cpu_only_device(
     assert captured
     figure = captured[0]
     trace_names = {t.name for t in figure.data}
-    assert trace_names == {"Mean CPU utilization (%)", "Max RAM used (bytes)"}
-    assert "Max GPU memory allocated (bytes)" not in trace_names
+    assert trace_names == {"Mean CPU utilization (%)", "Max RAM used (MB)"}
+    assert "Max GPU memory allocated (MB)" not in trace_names
 
 
 def test_plot_resource_usage_up_to_budget_excludes_runs_absent_from_cutoff_mapping(

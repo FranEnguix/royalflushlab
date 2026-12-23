@@ -139,7 +139,9 @@ bytes; reached-budget macro-F1/balanced-accuracy distribution; worst- vs.
 mean-agent macro F1; time per round; message/byte composition by
 channel; max observed RAM/CUDA by algorithm; energy/CO2 by algorithm;
 confusion-matrix heatmaps and per-class F1; active-neighbour and
-coalition-size evolution), rendered with plotly. Every plot is written
+coalition-size evolution, as the mean across agents and then seeds, with
+the neighbour plot written only when the topology changes during a run),
+rendered with plotly. Every plot is written
 twice: a static PNG (via kaleido, what the manifest lists and what other
 tooling should read) and an interactive standalone HTML alongside it at
 the same path.
@@ -269,9 +271,8 @@ plot, both built from budget-anchored summaries, plus:
   ``algorithm_elapsed_seconds`` value (the column ``resource_metrics.csv``
   actually has) via
   ``budget_reached_x_values(..., x_field="algorithm_elapsed_seconds")``.
-  Exactly three possible traces, one bar per algorithm each: mean CPU
-  utilization (%), max RAM (RSS, bytes), and max GPU memory allocated
-  (bytes) -- the GPU trace is included only when at least one algorithm
+  One panel shows mean CPU utilization (%); the other shows max RAM (RSS)
+  and max GPU memory allocated, both in MB -- the GPU trace is included only when at least one algorithm
   has a real, non-null value, since a ``device: cpu`` study has every GPU
   field hard-``None`` by construction, and a flat all-zero bar would
   carry no information.

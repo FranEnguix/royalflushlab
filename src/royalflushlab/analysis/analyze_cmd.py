@@ -61,11 +61,11 @@ from royalflushlab.analysis.plots import (
     plot_neighbor_evolution,
     plot_per_class_f1,
     plot_reached_budget_distribution,
-    plot_resource_usage_up_to_budget,
     plot_robustness_to_heterogeneity,
     plot_round_duration,
     plot_worst_vs_mean_agent,
 )
+from royalflushlab.analysis.resource_plots import plot_resource_usage_up_to_budget
 from royalflushlab.analysis.scan import ExperimentRecord, scan_project
 from royalflushlab.analysis.tables import (
     agent_fairness_table,

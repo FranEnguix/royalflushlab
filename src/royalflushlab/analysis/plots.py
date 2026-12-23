@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+import statistics
 from pathlib import Path
 
 import plotly.graph_objects as go
 
-from royalflushlab.analysis.aggregate import RunSummary, resource_usage_up_to
+from royalflushlab.analysis.aggregate import RunSummary
 from royalflushlab.analysis.csv_reader import read_csv
 from royalflushlab.analysis.metric_names import display_metric_name as _display_metric_name
 from royalflushlab.analysis.scan import ExperimentRecord
@@ -23,7 +24,7 @@ from royalflushlab.registries.algorithms import (
     display_name_for_algorithm,
     get_algorithm_info,
 )
-from royalflushlab.topology.naming import subscript_label_for_id, subscript_label_for_owner
+from royalflushlab.topology.naming import subscript_label_for_owner
 
 
 def _write_figure(figure: go.Figure, output_path: Path) -> None:
@@ -130,6 +131,7 @@ def plot_metric_over_axis(
     for the exact ``global_round`` alignment, which is never used for a
     budget-scoped resource axis)."""
     figure = go.Figure()
+    colors = _algorithm_color_map(list(record_by_algorithm))
     for algo_name in sorted(record_by_algorithm):
         record = record_by_algorithm[algo_name]
         run_dirs = [r.run_dir for r in record.runs]
@@ -147,7 +149,13 @@ def plot_metric_over_axis(
                 cutoff_by_run=cutoff_by_run,
             )
         if points:
-            _add_mean_sd_band(figure, points, name=display_name_for_algorithm(algo_name))
+            _add_mean_sd_band(
+                figure,
+                points,
+                name=display_name_for_algorithm(algo_name),
+                color=colors[algo_name],
+                legendgroup=algo_name,
+            )
 
     display_name = _display_metric_name(metric_name)
     figure.update_layout(
@@ -176,13 +184,20 @@ def plot_round_duration(
     literal "round N is the same amount of work everywhere" claim.
     """
     figure = go.Figure()
+    colors = _algorithm_color_map(list(record_by_algorithm))
     for algo_name in sorted(record_by_algorithm):
         record = record_by_algorithm[algo_name]
         run_dirs = [r.run_dir for r in record.runs]
         round_kind = f"{get_algorithm_info(algo_name).round_kind}_round"
         points = round_duration_trajectory(run_dirs, round_kind=round_kind)
         if points:
-            _add_mean_sd_band(figure, points, name=display_name_for_algorithm(algo_name))
+            _add_mean_sd_band(
+                figure,
+                points,
+                name=display_name_for_algorithm(algo_name),
+                color=colors[algo_name],
+                legendgroup=algo_name,
+            )
 
     figure.update_layout(
         title="Time per round (seconds)",
@@ -326,6 +341,7 @@ def plot_robustness_to_heterogeneity(
     if not points_by_algo:
         return
     figure = go.Figure()
+    colors = _algorithm_color_map(list(points_by_algo))
     for algo_name, (xs, ys, errors) in points_by_algo.items():
         figure.add_trace(
             go.Scatter(
@@ -333,6 +349,7 @@ def plot_robustness_to_heterogeneity(
                 y=ys,
                 error_y={"type": "data", "array": errors},
                 mode="lines+markers",
+                line={"color": colors[algo_name]},
                 name=display_name_for_algorithm(algo_name),
             )
         )
@@ -371,6 +388,7 @@ def plot_final_results_grouped(
     if not points_by_algo:
         return
     figure = go.Figure()
+    colors = _algorithm_color_map(list(points_by_algo))
     for algo_name, (xs, ys, errors) in points_by_algo.items():
         figure.add_trace(
             go.Scatter(
@@ -378,7 +396,7 @@ def plot_final_results_grouped(
                 y=ys,
                 error_y={"type": "data", "array": errors},
                 mode="markers",
-                marker={"size": 10},
+                marker={"size": 10, "color": colors[algo_name]},
                 name=display_name_for_algorithm(algo_name),
             )
         )
@@ -415,6 +433,7 @@ def plot_reached_budget_distribution(
     or whole-run value).
     """
     figure = go.Figure()
+    colors = _algorithm_color_map(list(runs_by_algorithm))
     has_data = False
     for algo_name in sorted(runs_by_algorithm):
         values = [
@@ -425,7 +444,12 @@ def plot_reached_budget_distribution(
         if values:
             has_data = True
             figure.add_trace(
-                go.Box(y=values, name=display_name_for_algorithm(algo_name), boxpoints="all")
+                go.Box(
+                    y=values,
+                    name=display_name_for_algorithm(algo_name),
+                    boxpoints="all",
+                    marker={"color": colors[algo_name]},
+                )
             )
     if not has_data:
         return  # no run in this cell ever reached this budget; nothing to show
@@ -443,6 +467,7 @@ def plot_worst_vs_mean_agent(
     runs_by_algorithm: dict[str, list[RunSummary]], *, output_path: Path
 ) -> None:
     figure = go.Figure()
+    colors = _algorithm_color_map(list(runs_by_algorithm))
     for algo_name in sorted(runs_by_algorithm):
         summaries = [
             s
@@ -458,6 +483,7 @@ def plot_worst_vs_mean_agent(
                 x=mean_values,
                 y=worst_values,
                 mode="markers",
+                marker={"color": colors[algo_name]},
                 name=display_name_for_algorithm(algo_name),
             )
         )
@@ -475,6 +501,12 @@ CHANNEL_DISPLAY_NAMES = {
     "degree": "Degree (consensus-weighted)",
     "model": "Model exchange",
 }
+
+CHANNEL_COLORS = {"epsilon": "#636EFA", "degree": "#EF553B", "model": "#00CC96"}
+
+PANEL_FIGURE_WIDTH = 1100
+"""Pixels. Two side-by-side bar panels need more than plotly's default 700 to
+label every algorithm."""
 
 
 def _payload_channel(payload_type: str) -> str:
@@ -544,92 +576,19 @@ def plot_message_composition(
                     y=[totals_by_algo[a].get(channel, 0.0) for a in algos],
                     name=CHANNEL_DISPLAY_NAMES[channel],
                     legendgroup=channel,
+                    marker={"color": CHANNEL_COLORS[channel]},
                     showlegend=col == 1,
                 ),
                 row=1,
                 col=col,
             )
     figure.update_layout(
-        barmode="stack", title="Communication composition", template="plotly_white"
-    )
-    _write_figure(figure, output_path)
-
-
-def plot_resource_usage_up_to_budget(
-    record_by_algorithm: dict[str, ExperimentRecord],
-    *,
-    elapsed_cutoff_by_run: dict[Path, float],
-    output_path: Path,
-) -> None:
-    """Scoped to each run's own resource samples up to the moment a
-    specific budget was reached (``elapsed_cutoff_by_run``, from
-    :func:`royalflushlab.analysis.trajectories.budget_reached_x_values`,
-    called with ``x_field="algorithm_elapsed_seconds"``) -- the resource
-    cost of reaching that budget, not the whole run's eventual maximum
-    (which can be reached well after this budget, since a run continues
-    until every applicable budget is crossed). A run absent from
-    ``elapsed_cutoff_by_run`` never reached this budget and is excluded.
-
-    Exactly three possible traces -- CPU, RAM, GPU -- one bar per
-    algorithm each. The GPU trace is included only when at least one
-    algorithm has a real (non-null) value: on a ``device: cpu`` study,
-    every run's GPU fields are hard-``None`` by construction
-    (``royalflushlab.artifacts.resource_metrics.sample_resources``), so a
-    flat all-zero "Max GPU memory allocated" bar would carry no
-    information; it is omitted entirely rather than rendered misleadingly.
-    """
-    algos = sorted(record_by_algorithm)
-    cpu_by_algo: dict[str, float] = {}
-    rss_by_algo: dict[str, float] = {}
-    gpu_by_algo: dict[str, float] = {}
-    has_data = False
-    has_gpu_data = False
-    for algo_name in algos:
-        cpu_values: list[float] = []
-        rss_values: list[float] = []
-        gpu_values: list[float] = []
-        for run in record_by_algorithm[algo_name].runs:
-            cutoff = elapsed_cutoff_by_run.get(run.run_dir)
-            if cutoff is None:
-                continue
-            usage = resource_usage_up_to(run.run_dir, cutoff_algorithm_elapsed_seconds=cutoff)
-            if usage.mean_cpu_percent is not None:
-                cpu_values.append(usage.mean_cpu_percent)
-            if usage.max_process_rss_bytes is not None:
-                rss_values.append(usage.max_process_rss_bytes)
-            if usage.max_gpu_memory_allocated_bytes is not None:
-                gpu_values.append(usage.max_gpu_memory_allocated_bytes)
-        if cpu_values or rss_values or gpu_values:
-            has_data = True
-        if gpu_values:
-            has_gpu_data = True
-        cpu_by_algo[algo_name] = max(cpu_values) if cpu_values else 0.0
-        rss_by_algo[algo_name] = max(rss_values) if rss_values else 0.0
-        gpu_by_algo[algo_name] = max(gpu_values) if gpu_values else 0.0
-    if not has_data:
-        return
-
-    algo_labels = [display_name_for_algorithm(a) for a in algos]
-    figure = go.Figure()
-    figure.add_trace(
-        go.Bar(x=algo_labels, y=[cpu_by_algo[a] for a in algos], name="Mean CPU utilization (%)")
-    )
-    figure.add_trace(
-        go.Bar(x=algo_labels, y=[rss_by_algo[a] for a in algos], name="Max RAM used (bytes)")
-    )
-    if has_gpu_data:
-        figure.add_trace(
-            go.Bar(
-                x=algo_labels,
-                y=[gpu_by_algo[a] for a in algos],
-                name="Max GPU memory allocated (bytes)",
-            )
-        )
-    figure.update_layout(
-        barmode="group",
-        title="Maximum observed resource use up to budget reached",
+        barmode="stack",
+        title="Communication composition",
         template="plotly_white",
+        width=PANEL_FIGURE_WIDTH,
     )
+    figure.update_xaxes(dtick=1)
     _write_figure(figure, output_path)
 
 
@@ -745,73 +704,117 @@ def plot_per_class_f1(
     _write_figure(figure, output_path)
 
 
+def _seed_mean_trajectory(sizes_by_seed: list[dict[str, list[int]]]) -> list[TrajectoryPoint]:
+    """Mean size at each snapshot index. ``sizes_by_seed`` holds one
+    ``agent_id -> sizes`` mapping per run: agents are averaged within their
+    run first, so mean and SD treat the seed as the independent unit. An
+    agent (or run) with fewer snapshots drops out of later indices."""
+    series_by_seed = [[s for s in sizes.values() if s] for sizes in sizes_by_seed]
+    length = max((len(s) for series in series_by_seed for s in series), default=0)
+    points: list[TrajectoryPoint] = []
+    for index in range(length):
+        at_index = [[s[index] for s in series if index < len(s)] for series in series_by_seed]
+        seed_means = [statistics.mean(values) for values in at_index if values]
+        points.append(
+            TrajectoryPoint(
+                x=float(index),
+                n=len(seed_means),
+                mean=statistics.mean(seed_means),
+                sd=statistics.stdev(seed_means) if len(seed_means) > 1 else None,
+                median=statistics.median(seed_means),
+            )
+        )
+    return points
+
+
+def _plot_size_evolution(
+    sizes_by_algorithm: dict[str, list[dict[str, list[int]]]],
+    *,
+    title: str,
+    y_title: str,
+    output_path: Path,
+) -> None:
+    figure = go.Figure()
+    colors = _algorithm_color_map(list(sizes_by_algorithm))
+    for algo_name in sorted(sizes_by_algorithm):
+        points = _seed_mean_trajectory(sizes_by_algorithm[algo_name])
+        if points:
+            _add_mean_sd_band(
+                figure,
+                points,
+                name=display_name_for_algorithm(algo_name),
+                color=colors[algo_name],
+                legendgroup=algo_name,
+            )
+    if not figure.data:
+        return
+    figure.update_layout(
+        title=title,
+        xaxis_title="Snapshot index",
+        yaxis_title=y_title,
+        template="plotly_white",
+        showlegend=True,
+    )
+    _write_figure(figure, output_path)
+
+
 def plot_coalition_evolution(
     runs_by_algorithm: dict[str, list[RunSummary]], *, output_path: Path
 ) -> None:
-    figure = go.Figure()
-    has_data = False
-    for algo_name in sorted(runs_by_algorithm):
-        for summary in runs_by_algorithm[algo_name]:
-            for agent_id, snapshots in summary.coalition_sizes.items():
-                if not snapshots:
-                    continue
-                has_data = True
-                figure.add_trace(
-                    go.Scatter(
-                        y=[intra for intra, _ in snapshots],
-                        mode="lines+markers",
-                        name=(
-                            f"{display_name_for_algorithm(algo_name)}/"
-                            f"{subscript_label_for_id(agent_id)}/seed{summary.seed}"
-                        ),
-                    )
-                )
-    if not has_data:
-        return
-    figure.update_layout(
-        title="Intra-coalition size evolution",
-        xaxis_title="Snapshot index",
-        yaxis_title="Intra-coalition size",
-        template="plotly_white",
+    """Mean intra-coalition size per algorithm, one line each."""
+    sizes_by_algorithm = {
+        algo_name: [
+            {
+                agent_id: [intra for intra, _ in sizes]
+                for agent_id, sizes in s.coalition_sizes.items()
+            }
+            for s in summaries
+        ]
+        for algo_name, summaries in runs_by_algorithm.items()
+        if any(s.coalition_sizes for s in summaries)
+    }
+    _plot_size_evolution(
+        sizes_by_algorithm,
+        title="Mean intra-coalition size evolution",
+        y_title="Mean intra-coalition size",
+        output_path=output_path,
     )
-    _write_figure(figure, output_path)
 
 
 def plot_neighbor_evolution(
     record_by_algorithm: dict[str, ExperimentRecord], *, output_path: Path
 ) -> None:
-    """Active-neighbour-count evolution for topology-using algorithms (design
-    doc, required plot 9, paired with :func:`plot_coalition_evolution`). In
-    version 1 topology is static per run, so each agent typically has exactly
-    one ``initial`` snapshot; the plot still reflects genuine changes if a
-    future version introduces dynamic topology."""
-    figure = go.Figure()
-    has_data = False
-    for algo_name in sorted(record_by_algorithm):
-        record = record_by_algorithm[algo_name]
+    """Mean active-neighbour count per algorithm (design doc, required plot 9,
+    paired with :func:`plot_coalition_evolution`). Writes nothing when no
+    agent's neighbour set ever changes, which is always the case for version
+    1's static topologies: there is no evolution to show."""
+    sizes_by_algorithm: dict[str, list[dict[str, list[int]]]] = {}
+    for algo_name, record in record_by_algorithm.items():
+        sizes_by_seed = []
         for run in record.runs:
             neighbors = read_csv(run.run_dir / "common" / "neighbors.csv")
             if neighbors.empty:
                 continue
-            for agent_id, group in neighbors.groupby("agent_id"):
-                sizes = [len(json.loads(v)) for v in group["neighbors_json"]]
-                has_data = True
-                figure.add_trace(
-                    go.Scatter(
-                        y=sizes,
-                        mode="lines+markers",
-                        name=(
-                            f"{display_name_for_algorithm(algo_name)}/"
-                            f"{subscript_label_for_id(agent_id)}/seed{run.seed}"
-                        ),
-                    )
-                )
-    if not has_data:
-        return
-    figure.update_layout(
-        title="Active-neighbour count evolution",
-        xaxis_title="Snapshot index",
-        yaxis_title="Active neighbour count",
-        template="plotly_white",
+            sizes_by_seed.append(
+                {
+                    str(agent_id): [len(json.loads(v)) for v in group["neighbors_json"]]
+                    for agent_id, group in neighbors.groupby("agent_id")
+                }
+            )
+        if sizes_by_seed:
+            sizes_by_algorithm[algo_name] = sizes_by_seed
+
+    topology_changes = any(
+        len(sizes) > 1
+        for sizes_by_seed in sizes_by_algorithm.values()
+        for sizes_by_agent in sizes_by_seed
+        for sizes in sizes_by_agent.values()
     )
-    _write_figure(figure, output_path)
+    if not topology_changes:
+        return
+    _plot_size_evolution(
+        sizes_by_algorithm,
+        title="Mean active-neighbour count evolution",
+        y_title="Mean active-neighbour count",
+        output_path=output_path,
+    )
