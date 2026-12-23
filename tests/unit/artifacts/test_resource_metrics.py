@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import patch
 
@@ -55,8 +56,8 @@ def test_sampling_does_not_consume_the_algorithm_time_budget(tmp_path: Path) -> 
     running_during_sample: list[bool] = []
 
     class RecordingClock(PausableClock):
-        def __init__(self) -> None:
-            super().__init__()
+        def __init__(self, time_fn: Callable[[], float]) -> None:
+            super().__init__(time_fn)
             clocks.append(self)
 
     def spy(process: psutil.Process, *, device: torch.device) -> dict[str, object]:

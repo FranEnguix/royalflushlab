@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from pathlib import Path
+from time import monotonic
 from typing import Any
 
 import psutil
@@ -43,6 +44,7 @@ from royalflushlab.registries.algorithms import aggregation_kind_for_algorithm, 
 from royalflushlab.topology.naming import internal_id
 from royalflushlab.topology.resolve import resolve_topology_graph
 from royalflushlab.training import timing as training_timing
+from royalflushlab.training.device import resolve_device, synchronized_time
 from royalflushlab.training.optim import build_loss
 from royalflushlab.training.warmup import warm_up
 
@@ -72,14 +74,6 @@ COALITION_FAMILY = {
     "sim_sacowal_tau",
     "dis_sacowal_tau",
 }
-
-
-def resolve_device(policy: str) -> torch.device:
-    if policy == "cuda":
-        return torch.device("cuda")
-    if policy == "cpu":
-        return torch.device("cpu")
-    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 
 def _now() -> str:
@@ -313,7 +307,7 @@ def execute_run(
         state["checkpoint_counter"] += 1
         return f"e{state['checkpoint_counter']:06d}"
 
-    algo_clock = PausableClock()
+    algo_clock = PausableClock(time_fn=lambda: synchronized_time(device, monotonic))
     training_timing.reset()
 
     def eval_data_for(

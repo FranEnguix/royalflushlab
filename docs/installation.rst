@@ -38,8 +38,8 @@ the development tools (``pytest``, ``ruff``, ``mypy``, ``build``,
 Both console scripts, ``royalflushlab`` and ``rfl`` (an alias), become
 available on your ``PATH`` after installation.
 
-CPU vs. CUDA PyTorch
----------------------
+Choosing a compute device
+-------------------------
 
 Royal Flush Lab depends on ``torch`` and ``torchvision``. A plain
 ``pip install torch torchvision`` installs a **CPU-only** build on most
@@ -64,7 +64,13 @@ Verify CUDA is visible to PyTorch:
    python -c "import torch; print(torch.cuda.is_available())"
 
 The ``runtime.device`` field in an experiment grid accepts ``auto``
-(CUDA if available, else CPU), ``cpu``, or ``cuda``.
+(CUDA if available, else CPU), ``cpu``, ``cuda``, or ``mps``.
+
+On a Mac with Apple silicon, ``mps`` runs on the built-in GPU with the
+standard PyTorch build. It must be requested by name: ``auto`` uses the CPU
+on a Mac, because a small model can be slower on the GPU. Time a short run
+on both before choosing, and use one device for a whole study, since time
+and energy are not comparable across devices.
 
 Verifying the installation
 ---------------------------

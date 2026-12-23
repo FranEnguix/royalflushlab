@@ -76,14 +76,14 @@ wall-clock measurements (see :doc:`budgets`) and are the one documented
 exception to full determinism: they are hardware-dependent, and the exact
 number of rounds/events an algorithm takes to cross ``algorithm_time_seconds``
 can vary slightly between runs of the same seed on different hardware (or
-even the same hardware under different load). Every other logical
+even the same hardware under different load). On a CPU, every other logical
 quantity — which examples an agent trains on, model initialization,
 scheduler/partner/coalition selection, messages, checkpoint selection — is
-fully reproducible from the run seed, regardless of ``device``.
+fully reproducible from the run seed.
 
-On a ``device: cuda``/``auto`` run, this covers *which* random decisions
-are made, not the bit-exact numerical *result* of GPU tensor operations:
-Royal Flush Lab does not force deterministic CUDA/cuDNN kernels, so trained
-model parameters and downstream scalar metrics can differ in their
-low-order bits between repeated GPU runs of the same seed (see
-:doc:`limitations`). ``device: cpu`` runs are unaffected by this.
+On a GPU, partitioning, initialization, and scheduling are the same as on a
+CPU, but trained parameters are not: dropout draws from the device's own
+random stream, and Royal Flush Lab does not force deterministic GPU kernels.
+Coalitions are built by comparing trained parameters, so the coalition
+algorithms can also choose different partners on different devices (see
+:doc:`limitations`). Compare algorithms on one device only.

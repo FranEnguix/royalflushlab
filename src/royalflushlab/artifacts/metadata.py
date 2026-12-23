@@ -22,6 +22,14 @@ def _package_version(name: str) -> str:
         return "unknown"
 
 
+def _gpu_name() -> str | None:
+    if torch.cuda.is_available():
+        return torch.cuda.get_device_name(0)
+    if torch.backends.mps.is_available():
+        return torch.backends.mps.get_name()
+    return None
+
+
 def collect_metadata_rows(
     *, device_policy: str, resource_sampling_policy: str
 ) -> list[dict[str, Any]]:
@@ -43,10 +51,10 @@ def collect_metadata_rows(
 
     add("hardware", "cpu_count", psutil.cpu_count(logical=True))
     add("hardware", "available_ram_bytes", psutil.virtual_memory().total)
-    gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else None
-    add("hardware", "gpu_name", gpu_name)
+    add("hardware", "gpu_name", _gpu_name())
     add("hardware", "cuda_available", torch.cuda.is_available())
     add("hardware", "cuda_version", torch.version.cuda)
+    add("hardware", "mps_available", torch.backends.mps.is_available())
 
     add("system", "os_name", platform.system())
     add("system", "os_version", platform.version())

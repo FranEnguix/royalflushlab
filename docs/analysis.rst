@@ -283,11 +283,12 @@ plot, both built from budget-anchored summaries, plus:
   field hard-``None`` by construction, and a flat all-zero bar would
   carry no information.
 
-The ``resources`` folder also holds ``gpu_usage`` for CUDA runs: GPU
+The ``resources`` folder also holds ``gpu_usage`` for GPU runs: GPU
 utilization (%) in one panel, and peak allocated and reserved GPU memory (MB)
 in the other, all as mean ± SD across seeds. Utilization is device-wide (see :doc:`limitations`). Results
 recorded before utilization was sampled show only the memory panel, and a
-``device: cpu`` study writes no GPU plot.
+``device: cpu`` study writes no GPU plot. ``device: mps`` runs never have
+utilization, so they show only memory.
 
 Within each group folder, a ``summary/`` subfolder holds the
 cross-distribution views for that group's study, each spanning every

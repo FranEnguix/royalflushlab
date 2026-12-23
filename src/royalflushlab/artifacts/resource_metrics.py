@@ -62,6 +62,10 @@ def sample_resources(process: psutil.Process, *, device: torch.device) -> dict[s
         gpu_allocated = torch.cuda.memory_allocated(device)
         gpu_reserved = torch.cuda.memory_reserved(device)
         gpu_utilization = gpu_utilization_percent(device)
+    elif device.type == "mps":
+        # PyTorch does not report utilization for Apple GPUs.
+        gpu_allocated = torch.mps.current_allocated_memory()
+        gpu_reserved = torch.mps.driver_allocated_memory()
     return {
         "process_cpu_percent": process.cpu_percent(interval=None),
         "process_rss_bytes": memory.rss,

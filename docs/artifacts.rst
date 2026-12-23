@@ -80,7 +80,9 @@ Per-run files (``run_seed{seed}/common/``)
    boundaries as ``timings.csv`` (no background monitoring thread). The
    first row has ``record_type=run_start``: it is sampled after the
    warmup and before the algorithm's models are built, and is the
-   starting level for memory comparisons.
+   starting level for memory comparisons. On ``device: mps``,
+   ``gpu_memory_reserved_bytes`` is the memory the Metal driver holds for
+   the process, including PyTorch's cache.
    Maxima derived from this file are *maximum observed values at
    sampling boundaries*, not continuous peaks.
 

@@ -18,6 +18,7 @@ from torch.utils.data import DataLoader, TensorDataset
 from royalflushlab.config.schemas.training import TrainingConfig
 from royalflushlab.randomness import data_loader_rng
 from royalflushlab.training import timing
+from royalflushlab.training.device import synchronized_time
 from royalflushlab.training.optim import build_loss, build_optimizer
 from royalflushlab.training.proximal import proximal_penalty
 
@@ -48,7 +49,7 @@ def train_local(
     FedProx proximal term ``(mu / 2) * ||theta - theta_reference||^2`` to the
     loss, per algorithm design; otherwise training is plain local SGD/Adam.
     """
-    started = time.perf_counter()
+    started = synchronized_time(device, time.perf_counter)
     model.to(device)
     model.train()
     optimizer = build_optimizer(model, training)
@@ -86,5 +87,5 @@ def train_local(
                 training_samples += batch_features.shape[0]
 
     model.eval()
-    timing.record(time.perf_counter() - started)
+    timing.record(synchronized_time(device, time.perf_counter) - started)
     return TrainResult(optimizer_steps=optimizer_steps, training_samples=training_samples)

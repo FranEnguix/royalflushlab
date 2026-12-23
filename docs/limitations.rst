@@ -23,20 +23,26 @@ Communication model
 Timing and reproducibility
 --------------------------------
 
-- Deterministic replay covers every RNG-driven decision (partitioning,
-  initialization, scheduling, partner/coalition selection), regardless of
-  whether the run executes on CPU or GPU: which examples an agent trains
-  on, how models are initialized, and which partner/coalition an agent
-  selects are all fixed by the run seed and never depend on the compute
-  device. It does **not** cover physical wall-clock timestamps, which
-  measure the local process and hardware, not a network-latency model,
-  nor does it cover the bit-exact numerical result of GPU tensor
-  operations: Royal Flush Lab does not force CUDA/cuDNN deterministic
-  kernels (no ``torch.use_deterministic_algorithms``,
-  ``cudnn.deterministic``, or ``CUBLAS_WORKSPACE_CONFIG`` pinning), so a
-  ``device: cuda``/``auto`` run's trained weights and metrics can differ
-  in their low-order bits between otherwise-identical runs, or from a
-  ``device: cpu`` run with the same seed.
+- Deterministic replay covers data partitioning, model initialization, and
+  scheduling on every device: these are fixed by the run seed. It does
+  **not** cover physical wall-clock timestamps, which measure the local
+  process and hardware, not a network-latency model.
+- A run is not expected to match across devices. Each device has its own
+  dropout random stream, so weights and metrics differ between a
+  ``device: cpu`` run and a GPU run with the same seed whenever the model
+  uses dropout. The coalition algorithms compare trained weights, so their
+  coalitions and partners can differ as well. Without dropout, GPU
+  arithmetic still differs in its low-order bits, which training can
+  amplify. Use one device for a whole study.
+- Royal Flush Lab does not force CUDA/cuDNN deterministic kernels (no
+  ``torch.use_deterministic_algorithms``, ``cudnn.deterministic``, or
+  ``CUBLAS_WORKSPACE_CONFIG`` pinning), so repeated GPU runs of one seed can
+  also differ slightly.
+- Energy on an Apple GPU is incomplete unless CodeCarbon can run
+  ``powermetrics``, which needs administrator rights. Without it, CodeCarbon
+  estimates CPU and RAM energy only, so a ``device: mps`` run records a GPU
+  energy of 0, and its total energy and CO2 are too low. GPU utilization is
+  not recorded either: PyTorch does not report it for Apple GPUs.
 - ``algorithm_time_seconds`` is a real, hardware-dependent pausable
   duration. Two runs with the same seed on different machines (or under
   different load) can legitimately complete a different number of

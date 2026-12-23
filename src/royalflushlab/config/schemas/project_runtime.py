@@ -14,7 +14,7 @@ from royalflushlab.config.schemas._util import (
 
 _PROJECT_ALLOWED = {"name", "description"}
 _RUNTIME_ALLOWED = {"device", "base_seed", "runs"}
-_DEVICES = {"auto", "cpu", "cuda"}
+_DEVICES = {"auto", "cpu", "cuda", "mps"}
 
 
 @dataclass(frozen=True)
