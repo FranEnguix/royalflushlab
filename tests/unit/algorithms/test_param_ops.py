@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import torch
+from torch import nn
 
 from royalflushlab.algorithms.param_ops import (
     clone_state_dict,
     convex_combine,
+    flatten_parameters,
     flatten_state_dict,
     weighted_sum,
 )
@@ -63,3 +65,18 @@ def test_clone_state_dict_is_independent_copy() -> None:
     cloned = clone_state_dict(state)
     cloned["w"] += 1
     assert torch.equal(state["w"], torch.tensor([1.0, 2.0]))
+
+
+def test_flatten_parameters_ignores_batch_normalization_counters() -> None:
+    model = nn.Sequential(nn.Linear(2, 3), nn.BatchNorm1d(3))
+    before = flatten_parameters(model)
+    model.get_buffer("1.num_batches_tracked").fill_(5000)
+    model.get_buffer("1.running_mean").fill_(7.0)
+
+    assert torch.equal(flatten_parameters(model), before)
+    assert before.numel() == sum(p.numel() for p in model.parameters())
+
+
+def test_flatten_parameters_matches_the_state_without_buffers() -> None:
+    model = nn.Sequential(nn.Linear(4, 3), nn.ReLU(), nn.Linear(3, 2))
+    assert torch.equal(flatten_parameters(model), flatten_state_dict(model.state_dict()))

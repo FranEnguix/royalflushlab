@@ -27,7 +27,7 @@ from royalflushlab.algorithms.base import (
 )
 from royalflushlab.algorithms.compatibility import compatibility_score
 from royalflushlab.algorithms.consensus_step import synchronous_epsilon_sweep
-from royalflushlab.algorithms.param_ops import flatten_state_dict
+from royalflushlab.algorithms.param_ops import flatten_parameters
 from royalflushlab.config.schemas.training import TrainingConfig
 from royalflushlab.scheduler.topk import top_k
 from royalflushlab.training.local_train import train_local
@@ -79,9 +79,7 @@ def run_semantic_bootstrap(
 
     messages: list[Message] = []
     cache: dict[str, dict[str, float]] = {agent_id: {} for agent_id in agent_ids}
-    flattened = {
-        agent_id: flatten_state_dict(models[agent_id].state_dict()) for agent_id in agent_ids
-    }
+    flattened = {agent_id: flatten_parameters(models[agent_id]) for agent_id in agent_ids}
     for agent_id in agent_ids:
         for neighbor in graph.neighbors(agent_id):
             messages.append(

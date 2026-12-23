@@ -25,7 +25,8 @@ Setup: warmup then semantic bootstrap
    compatibility functions (``params.similarity_function``:
    ``cosine``, ``pearson``, or ``euclidean``), each bounded to ``[0, 1]``
    with a ``1e-12`` numerical safeguard against near-zero
-   norms/variances.
+   norms/variances. It compares the trained weights only, not the running
+   statistics and batch counters of batch normalization.
 
 Orientation score
 ---------------------

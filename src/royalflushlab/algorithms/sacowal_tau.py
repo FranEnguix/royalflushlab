@@ -18,7 +18,7 @@ from royalflushlab.algorithms._coalition_common import (
 from royalflushlab.algorithms.base import ActionResult, Message
 from royalflushlab.algorithms.compatibility import compatibility_score
 from royalflushlab.algorithms.mh_weights import mh_edge_weight
-from royalflushlab.algorithms.param_ops import clone_state_dict, convex_combine, flatten_state_dict
+from royalflushlab.algorithms.param_ops import clone_state_dict, convex_combine, flatten_parameters
 from royalflushlab.config.schemas.training import TrainingConfig
 from royalflushlab.config.schemas.workload import ModelConfig
 from royalflushlab.models.build import build_agent_models
@@ -152,7 +152,9 @@ class SacowalTauAlgorithm:
         state_j = clone_state_dict(self.models[partner].state_dict())
 
         score = compatibility_score(
-            self.similarity_function, flatten_state_dict(state_i), flatten_state_dict(state_j)
+            self.similarity_function,
+            flatten_parameters(self.models[initiator]),
+            flatten_parameters(self.models[partner]),
         )
         self.cache[initiator][partner] = score
         self.cache[partner][initiator] = score

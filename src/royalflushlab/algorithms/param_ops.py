@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 import torch
+from torch import nn
 
 StateDict = Mapping[str, torch.Tensor]
 
@@ -39,6 +40,17 @@ def weighted_sum(
 def flatten_state_dict(state: StateDict) -> torch.Tensor:
     """Flatten and concatenate all tensors in a fixed, sorted key order."""
     return torch.cat([state[key].reshape(-1).float() for key in sorted(state)])
+
+
+def flatten_parameters(model: nn.Module) -> torch.Tensor:
+    """Flatten the trained weights alone, in a fixed, sorted name order.
+
+    Buffers are left out: batch normalization keeps running statistics and a
+    batch counter that reaches thousands, which would swamp any similarity
+    between two models' weights.
+    """
+    parameters = dict(model.named_parameters())
+    return torch.cat([parameters[name].detach().reshape(-1).float() for name in sorted(parameters)])
 
 
 def clone_state_dict(state: StateDict) -> dict[str, torch.Tensor]:
