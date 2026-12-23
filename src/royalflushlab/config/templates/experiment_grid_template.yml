@@ -32,7 +32,9 @@ project:
 runtime:
   device: auto       # auto (cuda, else mps, else cpu), cpu, cuda, or mps (Apple GPU)
   base_seed: 42
-  runs: 5            # run seeds: 42, 43, 44, 45, 46
+  # Run seeds: 42 to 51. An exact paired Wilcoxon test cannot reach p < 0.05
+  # with 5 seeds, and the Holm correction over many comparisons needs more.
+  runs: 10
   # Grams of CO2-equivalent per kWh of the electricity you use. CO2 is the
   # algorithm's energy times this value. 90 is Switzerland in 2025, including
   # imported electricity (VSE, "CO2-Gehalt des Strommix Schweiz bis 2050",

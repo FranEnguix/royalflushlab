@@ -24,7 +24,7 @@ def test_init_writes_template_that_round_trips(tmp_path: Path) -> None:
     assert raw["schema_version"] == GRID_SCHEMA_VERSION
     project, runtime, grid_raw = parse_grid_document(raw)
     assert project.name == "thesis_baselines"
-    assert runtime.seeds() == [42, 43, 44, 45, 46]
+    assert runtime.seeds() == list(range(42, 52))
     assert set(grid_raw) >= {
         "workload",
         "data_distribution",
