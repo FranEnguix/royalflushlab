@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 from pathlib import Path
 
@@ -60,4 +61,5 @@ def test_cpu_bar_is_the_mean_across_seeds_with_sd(tmp_path: Path, figures: list[
     assert list(cpu.x) == ["CoL", "Local"]
     assert list(cpu.y) == pytest.approx([3.0, 5.0])
     assert cpu.error_y.array[0] == pytest.approx(2**0.5)
-    assert cpu.error_y.array[1] is None  # one seed has no SD, which is not zero
+    # One seed has no SD. Plotly draws None as a zero-width bar, but not NaN.
+    assert math.isnan(cpu.error_y.array[1])

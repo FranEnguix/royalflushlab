@@ -275,15 +275,15 @@ plot, both built from budget-anchored summaries, plus:
   actually has) via
   ``budget_reached_x_values(..., x_field="algorithm_elapsed_seconds")``.
   One panel shows CPU time spent on algorithm work (seconds, mean ± SD
-  across seeds); the other shows max RAM (RSS) and max GPU memory
-  allocated, both in MB -- the GPU trace is included only when at least one algorithm
+  across seeds); the other shows peak RAM (RSS) and peak GPU memory
+  allocated, both in MB (each run's peak, then mean ± SD across seeds) -- the GPU trace is included only when at least one algorithm
   has a real, non-null value, since a ``device: cpu`` study has every GPU
   field hard-``None`` by construction, and a flat all-zero bar would
   carry no information.
 
-The ``resources`` folder also holds ``gpu_usage`` for CUDA runs: mean GPU
-utilization (%) in one panel, and max allocated and reserved GPU memory (MB)
-in the other. Utilization is device-wide (see :doc:`limitations`). Results
+The ``resources`` folder also holds ``gpu_usage`` for CUDA runs: GPU
+utilization (%) in one panel, and peak allocated and reserved GPU memory (MB)
+in the other, all as mean ± SD across seeds. Utilization is device-wide (see :doc:`limitations`). Results
 recorded before utilization was sampled show only the memory panel, and a
 ``device: cpu`` study writes no GPU plot.
 

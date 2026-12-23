@@ -131,8 +131,8 @@ def test_resource_usage_separates_cpu_time_from_memory(
 
     traces = {t.name: t for t in figures[0].data}
     cpu = traces["Mean CPU time (s)"]
-    ram = traces["Max RAM used (MB)"]
-    gpu = traces["Max GPU memory allocated (MB)"]
+    ram = traces["Mean peak RAM (MB)"]
+    gpu = traces["Mean peak GPU memory allocated (MB)"]
     assert cpu.yaxis != ram.yaxis
     assert ram.yaxis == gpu.yaxis
     assert list(ram.y) == [570.0]
