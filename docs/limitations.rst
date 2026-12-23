@@ -51,7 +51,10 @@ Timing and reproducibility
   still have an error of several percent. CodeCarbon's CPU and memory values
   are estimates, and are less reliable over short segments.
 - CO2 uses one fixed carbon intensity for the whole study, not the
-  electricity mix at the time of the run.
+  electricity mix at the time of the run. The default, 90 g/kWh, is the Swiss
+  consumer mix of 2025 with imported electricity. It varies between years (57
+  in 2024), and counting only electricity produced in Switzerland gives a much
+  lower value. Set ``carbon_intensity_g_per_kwh`` for any other country.
 - GPU utilization is not recorded on Apple GPUs, because PyTorch does not
   report it.
 - ``algorithm_time_seconds`` is a real, hardware-dependent pausable

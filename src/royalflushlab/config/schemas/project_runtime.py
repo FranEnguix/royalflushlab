@@ -16,6 +16,9 @@ from royalflushlab.config.schemas._util import (
 _PROJECT_ALLOWED = {"name", "description"}
 _RUNTIME_REQUIRED = {"device", "base_seed", "runs"}
 _RUNTIME_ALLOWED = _RUNTIME_REQUIRED | {"carbon_intensity_g_per_kwh"}
+SWISS_CARBON_INTENSITY_G_PER_KWH = 90.0
+"""Default: Swiss consumer mix of 2025, with imported electricity. Source: VSE,
+"CO2-Gehalt des Strommix Schweiz bis 2050", 25 February 2026."""
 _DEVICES = {"auto", "cpu", "cuda", "mps"}
 
 
@@ -42,14 +45,16 @@ class RuntimeConfig:
     device: str
     base_seed: int
     runs: int
-    carbon_intensity_g_per_kwh: float | None = None
-    """Grams of CO2-equivalent per kWh of electricity; without it, CO2 is not computed."""
+    carbon_intensity_g_per_kwh: float = SWISS_CARBON_INTENSITY_G_PER_KWH
+    """Grams of CO2-equivalent per kWh of electricity."""
 
     def to_dict(self) -> dict[str, Any]:
-        payload = {"device": self.device, "base_seed": self.base_seed, "runs": self.runs}
-        if self.carbon_intensity_g_per_kwh is None:
-            return payload
-        return {**payload, "carbon_intensity_g_per_kwh": self.carbon_intensity_g_per_kwh}
+        return {
+            "device": self.device,
+            "base_seed": self.base_seed,
+            "runs": self.runs,
+            "carbon_intensity_g_per_kwh": self.carbon_intensity_g_per_kwh,
+        }
 
     @classmethod
     def from_dict(cls, raw: Any, *, context: str = "runtime") -> RuntimeConfig:
@@ -65,16 +70,15 @@ class RuntimeConfig:
             from royalflushlab.config.errors import ConfigValidationError
 
             raise ConfigValidationError(f"{context}.base_seed must be an integer.")
-        intensity = mapping.get("carbon_intensity_g_per_kwh")
-        if intensity is not None:
-            intensity = require_positive_number(
-                intensity, name="carbon_intensity_g_per_kwh", context=context
-            )
         return cls(
             device=device,
             base_seed=base_seed,
             runs=require_positive_int(mapping["runs"], name="runs", context=context),
-            carbon_intensity_g_per_kwh=intensity,
+            carbon_intensity_g_per_kwh=require_positive_number(
+                mapping.get("carbon_intensity_g_per_kwh", SWISS_CARBON_INTENSITY_G_PER_KWH),
+                name="carbon_intensity_g_per_kwh",
+                context=context,
+            ),
         )
 
     def seeds(self) -> list[int]:

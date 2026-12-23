@@ -114,8 +114,8 @@ Per-run files (``run_seed{seed}/common/``)
    silicon chip), or ``codecarbon:`` followed by the method CodeCarbon used
    for each part, such as ``CPU=cpu_load`` for an estimate. Emissions are
    ``energy_kwh * carbon_intensity_g_per_kwh / 1000``, in kg, with the
-   intensity from the grid's ``runtime`` section; without that field they
-   are empty. ``energy_kwh`` covers the whole run, including evaluation.
+   intensity from the grid's ``runtime`` section. Without that field, the
+   Swiss value for 2025, 90 g/kWh, is used. ``energy_kwh`` covers the whole run, including evaluation.
    ``algorithm_energy_kwh`` and ``algorithm_emissions_kgco2eq`` cover only
    the algorithm's own work, and are the ones to compare.
 

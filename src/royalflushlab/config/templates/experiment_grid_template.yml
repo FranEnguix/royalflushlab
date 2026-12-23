@@ -34,10 +34,11 @@ runtime:
   base_seed: 42
   runs: 5            # run seeds: 42, 43, 44, 45, 46
   # Grams of CO2-equivalent per kWh of the electricity you use. CO2 is the
-  # run's energy times this value. 458 is the 2025 world average (Ember, Global
-  # Electricity Review 2026): replace it with your country's value and cite its
-  # source. Without this field, energy is recorded but CO2 is not.
-  carbon_intensity_g_per_kwh: 458
+  # algorithm's energy times this value. 90 is Switzerland in 2025, including
+  # imported electricity (VSE, "CO2-Gehalt des Strommix Schweiz bis 2050",
+  # 25 February 2026), and is also used when this field is left out. Replace
+  # it, and cite the source, if the experiments run in another country.
+  carbon_intensity_g_per_kwh: 90
 
 grid:
   # A workload is an atomic, validated dataset/model pair. Add another list
