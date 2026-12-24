@@ -27,7 +27,7 @@ from royalflushlab.config.schemas.project_runtime import ProjectConfig, RuntimeC
 from royalflushlab.config.schemas.topology import TopologyConfig
 from royalflushlab.registries.algorithms import get_algorithm_info
 from royalflushlab.topology.build import TopologyBuildError
-from royalflushlab.topology.configured import build_configured_graph
+from royalflushlab.topology.configured import build_configured_graph, build_run_graphs
 from royalflushlab.topology.custom import CustomTopologyError
 
 _GRID_EXPRESSION_BINOPS: dict[type, Any] = {
@@ -126,33 +126,24 @@ def _resolve_num_edges(topo_raw: dict[str, Any], *, num_agents: int) -> int:
     return int(graph.number_of_edges())
 
 
-def _resolve_graph_diameter(topo_raw: dict[str, Any], *, num_agents: int) -> int:
-    """Builds the concrete graph for one resolved topology definition
-    (deterministic given ``(name/path, num_agents, k, p, seed)``, no disk
-    I/O needed at grid-expansion time) and returns its diameter, to bind
-    ``graph_diameter`` for algorithm-param expressions.
+def _resolve_graph_diameter(
+    topo_raw: dict[str, Any], *, num_agents: int, run_seeds: list[int]
+) -> int:
+    """The diameter to bind ``graph_diameter`` for algorithm-param expressions.
+
+    With ``seed_policy: per_run`` the diameter can differ between run seeds, but
+    an experiment has one value for all of them. It is the largest one over the
+    graphs those seeds use, so that a value has time to cross every graph.
 
     Raises:
-        ConfigValidationError: if the topology cannot be built, or (fixed
-            vs. per-run seeding) uses ``seed_policy: per_run`` -- a
-            ``small_world`` topology's structure (and hence diameter) can
-            then differ across run seeds within one concrete experiment,
-            which has exactly one resolved ``graph_diameter``-derived value
-            shared by every seed, so an unrepresentative single-seed
-            diameter is never silently used.
+        ConfigValidationError: if the topology cannot be built.
     """
     topology = TopologyConfig.from_dict(topo_raw)
-    if topology.source == "generated" and topology.seed_policy == "per_run":
-        raise ConfigValidationError(
-            "graph_diameter requires topology.seed_policy: fixed -- a per_run small_world "
-            "topology's diameter can differ across seeds within one concrete experiment, "
-            "which has exactly one resolved graph_diameter-derived value for every seed."
-        )
     try:
-        graph = build_configured_graph(topology, num_agents=num_agents)
+        graphs = build_run_graphs(topology, num_agents=num_agents, run_seeds=run_seeds)
     except (TopologyBuildError, CustomTopologyError) as exc:
         raise ConfigValidationError(f"Cannot resolve graph_diameter: {exc}") from exc
-    return int(nx.diameter(graph))
+    return max(int(nx.diameter(graph)) for graph in graphs)
 
 
 GRID_SCHEMA_VERSION = 1
@@ -325,15 +316,14 @@ def expand_grid(raw: Any) -> GridExpansionResult:
                     # they cannot be resolved before the topology loop even
                     # starts (unlike num_agents, which is always known).
                     bindings: dict[str, int] = {"num_agents": num_agents_val}
-                    # Bound only when used: a per_run topology has no single
-                    # diameter, and must still be accepted without one.
+                    # Bound only when used, because both build the graph.
                     if topo_raw is not None and _mentions(raw_algo_raw, "num_edges"):
                         bindings["num_edges"] = _resolve_num_edges(
                             topo_raw, num_agents=num_agents_val
                         )
                     if topo_raw is not None and _mentions(raw_algo_raw, "graph_diameter"):
                         bindings["graph_diameter"] = _resolve_graph_diameter(
-                            topo_raw, num_agents=num_agents_val
+                            topo_raw, num_agents=num_agents_val, run_seeds=runtime.seeds()
                         )
                     algo_raw = _resolve_grid_expressions(raw_algo_raw, bindings=bindings)
                 except ConfigValidationError as exc:

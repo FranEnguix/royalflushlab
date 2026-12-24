@@ -13,7 +13,7 @@ import networkx as nx
 
 from royalflushlab.config.schemas.experiment import ConcreteExperiment
 from royalflushlab.registries.algorithms import display_name_for_algorithm, get_algorithm_info
-from royalflushlab.topology.configured import build_configured_graph
+from royalflushlab.topology.configured import build_run_graphs
 
 MATCH_TOLERANCE = 0.05
 """Largest relative gap in communication that still counts as matched."""
@@ -57,8 +57,12 @@ def fairness_warnings(experiments: list[ConcreteExperiment]) -> list[str]:
     for experiment in experiments:
         if experiment.topology is None:
             continue
-        graph = build_configured_graph(experiment.topology, num_agents=experiment.num_agents)
-        if experiment.algorithm.name == "col" and oscillates(graph):
+        graphs = build_run_graphs(
+            experiment.topology,
+            num_agents=experiment.num_agents,
+            run_seeds=experiment.runtime.seeds(),
+        )
+        if experiment.algorithm.name == "col" and any(oscillates(g) for g in graphs):
             warnings[
                 f"CoL never converges on this network ({_describe(experiment)}): every agent has "
                 "the same number of neighbors and the network is bipartite, so models oscillate."
@@ -73,7 +77,9 @@ def fairness_warnings(experiments: list[ConcreteExperiment]) -> list[str]:
             ],
             sort_keys=True,
         )
-        groups[key].append((experiment, model_messages_per_local_training(experiment, graph)))
+        # Every graph of one topology definition has the same number of connections.
+        rate = model_messages_per_local_training(experiment, graphs[0])
+        groups[key].append((experiment, rate))
 
     for members in groups.values():
         rates: dict[float, set[str]] = defaultdict(set)

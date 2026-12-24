@@ -7,6 +7,7 @@ import pytest
 from royalflushlab.config.errors import ConfigValidationError
 from royalflushlab.config.grid import expand_grid, expand_mapping, expand_value
 from royalflushlab.config.schemas.evaluation_policy import EvaluationPolicy
+from royalflushlab.randomness import topology_per_run_seed
 
 
 def test_expand_value_scalar_is_single_alternative() -> None:
@@ -381,7 +382,7 @@ def _diameter_of_small_world(*, num_agents: int, k: int, p: float, seed: int) ->
     return int(nx.diameter(build_small_world(num_agents, k=k, p=p, seed=seed)))
 
 
-def test_graph_diameter_with_per_run_seed_policy_is_skipped_not_raised() -> None:
+def test_graph_diameter_with_per_run_seeds_is_the_largest_over_the_runs() -> None:
     grid = _minimal_grid(
         algorithm={
             "name": "col",
@@ -401,9 +402,12 @@ def test_graph_diameter_with_per_run_seed_policy_is_skipped_not_raised() -> None
         num_agents=10,
     )
     result = expand_grid(grid)
-    assert result.valid == []
-    assert len(result.skipped) == 1
-    assert "graph_diameter requires topology.seed_policy: fixed" in result.skipped[0][1]
+    (experiment,) = result.valid
+    diameters = [
+        _diameter_of_small_world(num_agents=10, k=4, p=0.2, seed=topology_per_run_seed(run_seed, 7))
+        for run_seed in experiment.runtime.seeds()
+    ]
+    assert experiment.algorithm.params["consensus_step_warmup_iterations"] == max(diameters)
 
 
 def test_graph_diameter_referenced_by_a_topology_free_algorithm_is_skipped_not_raised() -> None:

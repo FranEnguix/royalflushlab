@@ -88,12 +88,9 @@ Three names may be bound:
   ``consensus_step_warmup_iterations``: the number of consensus rounds
   needed for a value to propagate across the whole graph is bounded by
   its diameter, not by agent count alone. Referencing ``graph_diameter``
-  for a topology-free algorithm, or for a topology with
-  ``seed_policy: per_run`` (whose structure -- and hence diameter -- can
-  differ across run seeds within one concrete experiment, which has
-  exactly one resolved value shared by every seed) is reported as a
-  skipped combination with a clear reason, never silently resolved to an
-  unrepresentative value.
+  for a topology-free algorithm is reported as a skipped combination with a
+  clear reason. With ``seed_policy: per_run`` the diameter can differ between
+  run seeds, so it is the largest one over the networks those seeds use.
 - ``num_edges`` -- the number of connections in the topology, available for the
   same algorithms. It is the same for every seed of a ``per_run`` topology. Use
   it to match the communication of synchronous and asynchronous algorithms (see
