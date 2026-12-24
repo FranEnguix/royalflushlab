@@ -10,7 +10,7 @@ specific ``round`` column with different meanings per algorithm:
 - ``global_round``: populated for algorithms with a shared learning round
   (``local``, ``centralized``, ``fedavg``, ``fedprox``, ``col``, ``cowl``).
 - ``local_round``: populated for an identified agent in asynchronous
-  algorithms (``acol``, ``acowl``, ``sim_sacoal_kappa``, ``dis_sacoal_kappa``,
+  algorithms (``acol``, ``acowl``, ``swans``, ``sim_sacoal_kappa``, ``dis_sacoal_kappa``,
   ``sim_sacoal_tau``, ``dis_sacoal_tau``, ``sim_sacowal_kappa``,
   ``dis_sacowal_kappa``, ``sim_sacowal_tau``, ``dis_sacowal_tau``).
 

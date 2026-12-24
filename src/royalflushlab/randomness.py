@@ -62,6 +62,7 @@ TOPOLOGY_PER_RUN_SEED = "topology_per_run_seed"
 SCHEDULER = "scheduler"
 PARTNER_SELECTION = "partner_selection"
 COALITION_SELECTION = "coalition_selection"
+EXCHANGE_DECISION = "exchange_decision"
 
 
 def global_split_rng(run_seed: int) -> np.random.Generator:
@@ -103,6 +104,11 @@ def partner_selection_rng(run_seed: int, agent_id: str) -> np.random.Generator:
 def coalition_selection_rng(run_seed: int, agent_id: str) -> np.random.Generator:
     """Substream for one agent's coalition-biased partner draws."""
     return substream(run_seed, COALITION_SELECTION, agent_id)
+
+
+def exchange_decision_rng(run_seed: int, agent_id: str) -> np.random.Generator:
+    """Substream for one agent's draws on whether to exchange with its partner."""
+    return substream(run_seed, EXCHANGE_DECISION, agent_id)
 
 
 def topology_per_run_seed(run_seed: int, base_topology_seed: int) -> int:

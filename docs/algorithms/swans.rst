@@ -1,0 +1,56 @@
+``swans`` -- Semantic-Weighted Automatic Neighbor Selection
+==============================================================
+
+*Experimental.* :doc:`acol` whose agents skip most exchanges with neighbors
+that have different data. An agent decides **whether** to exchange models, not
+only with whom.
+
+Fingerprints
+----------------
+
+Before training, each agent passes its training examples through the shared
+starting model without its last linear layer. That encoder is untrained and
+every agent already holds it, so it costs no training and no messages. The
+fingerprint of agent ``i`` is the mean embedding :math:`s_i`, the total
+variance :math:`V_i` of the embeddings, and the number of examples
+:math:`n_i`. It uses no labels. Neighbors exchange fingerprints once, and
+
+.. math::
+
+   D_{ij} = \frac{\max\left(0,\ \|s_i - s_j\|^2 - V_i/n_i - V_j/n_j\right)}{(V_i + V_j)/2}
+
+is the difference between their data that sampling noise does not explain. It
+is close to 0 for IID data.
+
+Exchanges
+-------------
+
+Training, partner sampling, ``epsilon``, and the pairwise update are those of
+:doc:`acol`. The pair exchanges models with probability
+
+.. math::
+
+   a_{ij} = \gamma + (1 - \gamma)\, e^{-\beta D_{ij}}
+
+where ``distance_sensitivity`` is :math:`\beta` and
+``minimum_exchange_probability`` is :math:`\gamma`. A skipped interaction
+sends nothing, but counts as one of the ``H`` interactions of the round, so
+SWANS communicates less than ACoL when data differ. With the optional
+``exploration_rounds`` ``R``, the minimum starts at 1 and falls linearly to
+:math:`\gamma` over the agent's first ``R`` local rounds.
+
+With :math:`\gamma = 0`, agents with different data may never exchange models.
+If no pair is similar, the run may then never reach its byte and message
+budgets, so use a small :math:`\gamma` or low values for those budgets.
+
+- **Model ownership**: one model per agent.
+- **Communication**: one fingerprint per neighbor at the start, then as
+  :doc:`acol` for the exchanges that take place.
+- **Applicable budgets**: all four.
+- **Topology**: required.
+- **Starting weights**: must be shared, or fingerprints are not comparable.
+- **Limitation**: agents with the same inputs but different labels for them
+  look alike.
+
+Implementation: ``royalflushlab.algorithms.swans.SwansAlgorithm`` and
+``royalflushlab.algorithms.fingerprint``.

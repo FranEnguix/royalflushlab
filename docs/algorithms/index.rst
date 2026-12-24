@@ -95,6 +95,7 @@ being budgeted, checkpointed, or logged.
    cowl
    acol
    acowl
+   swans
    sacoal_kappa
    sacoal_tau
    sacowal_kappa

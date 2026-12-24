@@ -21,6 +21,7 @@ import torch
 
 from royalflushlab.algorithms.base import ActionResult
 from royalflushlab.algorithms.factory import ALGORITHM_CLASSES
+from royalflushlab.algorithms.swans import SwansAlgorithm
 from royalflushlab.artifacts import agent_metrics as agent_metrics_artifacts
 from royalflushlab.artifacts import coalitions as coalitions_artifacts
 from royalflushlab.artifacts import communication as communication_artifacts
@@ -54,6 +55,7 @@ from royalflushlab.training.warmup import warm_up
 EPSILON_FAMILY = {
     "col",
     "acol",
+    "swans",
     "sim_sacoal_kappa",
     "dis_sacoal_kappa",
     "sim_sacoal_tau",
@@ -132,6 +134,15 @@ def _build_algorithm(
             model_type=model_type,
             consensus_iterations=params["consensus_iterations"],
             consensus_step_warmup_iterations=params["consensus_step_warmup_iterations"],
+            **common,
+        )
+    if algo_name == "swans":
+        return cls(
+            agent_ids=agent_ids,
+            graph=graph,
+            agent_train_data=agent_train_data,
+            model_type=model_type,
+            **params,
             **common,
         )
     if algo_name in ("cowl", "acowl"):
@@ -960,6 +971,8 @@ def execute_run(
             model_sizes[model_type] = model_size_bytes(next(iter(models_now.values())))
         if experiment.algorithm.name in EPSILON_FAMILY:
             model_sizes["epsilon"] = 8
+        if isinstance(algorithm, SwansAlgorithm):
+            model_sizes["fingerprint"] = algorithm.fingerprint_bytes
         if experiment.algorithm.name in MH_FAMILY:
             model_sizes["degree"] = 4
         communication_artifacts.write_model_sizes_csv(

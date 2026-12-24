@@ -9,6 +9,7 @@ from pathlib import Path
 
 import plotly.graph_objects as go
 
+from royalflushlab.algorithms.base import CONTROL_PAYLOAD_TYPES
 from royalflushlab.analysis.aggregate import RunSummary
 from royalflushlab.analysis.csv_reader import read_csv
 from royalflushlab.analysis.metric_names import display_metric_name as _display_metric_name
@@ -503,12 +504,18 @@ def plot_worst_vs_mean_agent(
 CHANNEL_DISPLAY_NAMES = {
     "epsilon": "Epsilon (consensus-learning)",
     "degree": "Degree (consensus-weighted)",
+    "fingerprint": "Data fingerprint (SWANS)",
     "model": "Model exchange",
 }
 
-CONTROL_CHANNELS = ("epsilon", "degree")
+CONTROL_CHANNELS = CONTROL_PAYLOAD_TYPES
 
-CHANNEL_COLORS = {"epsilon": "#636EFA", "degree": "#EF553B", "model": "#00CC96"}
+CHANNEL_COLORS = {
+    "epsilon": "#636EFA",
+    "degree": "#EF553B",
+    "fingerprint": "#FFA15A",
+    "model": "#00CC96",
+}
 
 PANEL_FIGURE_WIDTH = 1100
 """Pixels. Two side-by-side bar panels need more than plotly's default 700 to
@@ -520,8 +527,7 @@ CONTROL_PANEL_WIDTH = 400
 
 def _payload_channel(payload_type: str) -> str:
     """Buckets a raw ``messages.csv``/``model_sizes.csv`` ``type`` value into
-    one of exactly three channels: the two small control-payload types used
-    by the CoL/CowL families, and "model" for everything else -- every
+    one channel per small control-payload type, and "model" for everything else -- every
     topic that carries the actual model parameters (``consensus_exchange``,
     ``server_broadcast``, ``client_update``, ``initial_model_distribution``,
     ``semantic_bootstrap``, ...) collapses into this one channel, since the
@@ -563,10 +569,11 @@ def _add_control_message_panel(
     counts_by_algo: dict[str, dict[str, float]],
     *,
     algos: list[str],
+    channels: tuple[str, ...],
     max_count: float,
     col: int,
 ) -> None:
-    for channel in CONTROL_CHANNELS:
+    for channel in channels:
         # Zero has no position on a log axis, so an unused channel is left out.
         counts = [counts_by_algo[a].get(channel) or None for a in algos]
         figure.add_trace(
@@ -619,9 +626,11 @@ def plot_message_composition(
     if has_control_messages:
         titles.append("Control messages (log scale)")
     figure = make_subplots(rows=1, cols=len(titles), subplot_titles=titles)
+    has_fingerprints = any(counts_by_algo[a].get("fingerprint", 0.0) > 0 for a in algos)
+    control_channels = ("epsilon", "degree", *(("fingerprint",) if has_fingerprints else ()))
     panels = ((bytes_by_algo, 1), (counts_by_algo, 2))
     for totals_by_algo, col in panels:
-        for channel in ("epsilon", "degree", "model"):
+        for channel in (*control_channels, "model"):
             figure.add_trace(
                 go.Bar(
                     x=algo_labels,
@@ -636,7 +645,12 @@ def plot_message_composition(
             )
     if has_control_messages:
         _add_control_message_panel(
-            figure, counts_by_algo, algos=algos, max_count=max_control_count, col=len(titles)
+            figure,
+            counts_by_algo,
+            algos=algos,
+            channels=control_channels,
+            max_count=max_control_count,
+            col=len(titles),
         )
     figure.update_layout(
         barmode="stack",

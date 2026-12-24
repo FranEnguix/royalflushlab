@@ -19,12 +19,16 @@ from torch import nn
 EPSILON_MESSAGE_BYTES = 8
 DEGREE_MESSAGE_BYTES = 4
 
+CONTROL_PAYLOAD_TYPES: tuple[str, ...] = ("epsilon", "degree", "fingerprint")
+"""Message types that carry no model."""
+
 MESSAGE_TOPICS: tuple[str, ...] = (
     "initial_model_distribution",
     "client_update",
     "server_broadcast",
     "consensus_step_warmup",
     "semantic_bootstrap",
+    "fingerprint_exchange",
     "consensus_exchange",
     "degree_initial_exchange",
     "degree_refresh",

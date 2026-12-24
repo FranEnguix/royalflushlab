@@ -18,7 +18,7 @@ SACOAL_FAMILY = SACOAL_KAPPA | SACOAL_TAU
 SACOWAL_FAMILY = SACOWAL_KAPPA | SACOWAL_TAU
 COALITION_FAMILY = SACOAL_FAMILY | SACOWAL_FAMILY
 
-ALL_SIXTEEN = {
+ALL_ALGORITHMS = {
     "local",
     "centralized",
     "fedavg",
@@ -27,11 +27,12 @@ ALL_SIXTEEN = {
     "cowl",
     "acol",
     "acowl",
+    "swans",
 } | COALITION_FAMILY
 
 
-def test_all_sixteen_algorithms_registered() -> None:
-    assert set(ALGORITHM_REGISTRY) == ALL_SIXTEEN
+def test_all_algorithms_registered() -> None:
+    assert set(ALGORITHM_REGISTRY) == ALL_ALGORITHMS
 
 
 @pytest.mark.parametrize("key", ["local", "centralized"])
@@ -43,13 +44,15 @@ def test_local_and_centralized_ignore_communication_budgets(key: str) -> None:
 
 @pytest.mark.parametrize(
     "key",
-    ["fedavg", "fedprox", "col", "cowl", "acol", "acowl", *sorted(COALITION_FAMILY)],
+    ["fedavg", "fedprox", "col", "cowl", "acol", "acowl", "swans", *sorted(COALITION_FAMILY)],
 )
 def test_communicating_algorithms_use_all_four_budgets(key: str) -> None:
     assert get_algorithm_info(key).applicable_budgets == ALL_BUDGETS
 
 
-@pytest.mark.parametrize("key", ["col", "cowl", "acol", "acowl", *sorted(COALITION_FAMILY)])
+@pytest.mark.parametrize(
+    "key", ["col", "cowl", "acol", "acowl", "swans", *sorted(COALITION_FAMILY)]
+)
 def test_dfl_algorithms_require_topology(key: str) -> None:
     assert get_algorithm_info(key).requires_topology is True
 
@@ -59,7 +62,7 @@ def test_reference_and_cfl_algorithms_do_not_require_topology(key: str) -> None:
     assert get_algorithm_info(key).requires_topology is False
 
 
-@pytest.mark.parametrize("key", ["col", "acol", *sorted(SACOAL_FAMILY)])
+@pytest.mark.parametrize("key", ["col", "acol", "swans", *sorted(SACOAL_FAMILY)])
 def test_epsilon_family_has_consensus_step_warmup(key: str) -> None:
     assert get_algorithm_info(key).has_consensus_step_warmup is True
 

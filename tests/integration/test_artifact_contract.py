@@ -143,6 +143,19 @@ ALGORITHMS = [
         },
         RING_TOPOLOGY,
     ),
+    (
+        "swans",
+        {
+            "name": "swans",
+            "params": {
+                "consensus_iterations": 1,
+                "consensus_step_warmup_iterations": 1,
+                "distance_sensitivity": 1.0,
+                "minimum_exchange_probability": 0.5,
+            },
+        },
+        RING_TOPOLOGY,
+    ),
     *((name, _coalition_algorithm(name), RING_TOPOLOGY) for name in COALITION_ALGORITHM_NAMES),
 ]
 

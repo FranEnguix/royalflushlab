@@ -67,6 +67,9 @@ _PARAM_VALIDATORS: dict[str, Callable[[str, Any], None]] = {
     "intra_coalition_probability": lambda n, v: _unit_interval(n, v),
     "kappa": lambda n, v: _unit_interval(n, v, low_exclusive=True),
     "tau": lambda n, v: _unit_interval(n, v),
+    "distance_sensitivity": _positive_number,
+    "minimum_exchange_probability": lambda n, v: _unit_interval(n, v),
+    "exploration_rounds": _positive_int,
 }
 
 
@@ -145,6 +148,19 @@ ALGORITHM_REGISTRY: dict[str, AlgorithmInfo] = {
         round_kind="local",
         requires_topology=True,
         required_params=("consensus_iterations",),
+    ),
+    "swans": AlgorithmInfo(
+        key="swans",
+        round_kind="local",
+        requires_topology=True,
+        required_params=(
+            "consensus_iterations",
+            "consensus_step_warmup_iterations",
+            "distance_sensitivity",
+            "minimum_exchange_probability",
+        ),
+        optional_params=("exploration_rounds",),
+        has_consensus_step_warmup=True,
     ),
     "sim_sacoal_kappa": AlgorithmInfo(
         key="sim_sacoal_kappa",
@@ -306,6 +322,7 @@ ALGORITHM_DISPLAY_NAMES: dict[str, str] = {
     "cowl": "CowL",
     "acol": "ACoL",
     "acowl": "ACowL",
+    "swans": "SWANS",
     "sim_sacoal_kappa": "Sim-SACoaL-κ",
     "dis_sacoal_kappa": "Dis-SACoaL-κ",
     "sim_sacoal_tau": "Sim-SACoaL-τ",
@@ -328,6 +345,7 @@ ALGORITHM_FAMILIES: dict[str, tuple[str, ...]] = {
     "col_family": (
         "col",
         "acol",
+        "swans",
         "sim_sacoal_kappa",
         "dis_sacoal_kappa",
         "sim_sacoal_tau",
@@ -376,6 +394,7 @@ ALGORITHM_FAMILIES: dict[str, tuple[str, ...]] = {
         "fedavg",
         "col",
         "acol",
+        "swans",
         "sim_sacoal_kappa",
         "dis_sacoal_kappa",
         "sim_sacoal_tau",

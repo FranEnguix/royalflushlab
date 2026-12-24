@@ -14,6 +14,7 @@ from royalflushlab.algorithms.sacoal_kappa import SacoalKappaAlgorithm
 from royalflushlab.algorithms.sacoal_tau import SacoalTauAlgorithm
 from royalflushlab.algorithms.sacowal_kappa import SacowalKappaAlgorithm
 from royalflushlab.algorithms.sacowal_tau import SacowalTauAlgorithm
+from royalflushlab.algorithms.swans import SwansAlgorithm
 
 ALGORITHM_CLASSES: dict[str, type] = {
     "local": LocalAlgorithm,
@@ -24,6 +25,7 @@ ALGORITHM_CLASSES: dict[str, type] = {
     "cowl": CowlAlgorithm,
     "acol": AcolAlgorithm,
     "acowl": AcowlAlgorithm,
+    "swans": SwansAlgorithm,
     # Sim-/Dis- share one driver class per (family, selection-rule); the
     # orientation ("eta") is threaded in by royalflushlab.artifacts.run_executor
     # from the registry key's sim_/dis_ prefix, not stored as a config param.

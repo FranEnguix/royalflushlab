@@ -21,6 +21,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from royalflushlab.algorithms.base import CONTROL_PAYLOAD_TYPES
 from royalflushlab.analysis.csv_reader import read_csv
 from royalflushlab.analysis.run_energy import RunEnergy, read_run_energy
 from royalflushlab.analysis.trajectories import BUDGET_X_FIELD
@@ -227,7 +228,7 @@ def load_run_summary(run_dir: Path, *, seed: int, algorithm_name: str) -> RunSum
         )
         for payload_type, size in size_by_type.items():
             count = int((messages["type"] == payload_type).sum())
-            if payload_type in ("epsilon", "degree"):
+            if payload_type in CONTROL_PAYLOAD_TYPES:
                 control_bytes += count * size
             else:
                 model_bytes += count * size
@@ -419,7 +420,7 @@ def load_budget_run_summary(
         )
         for payload_type, size in size_by_type.items():
             count = int((messages_in_interval["type"] == payload_type).sum())
-            if payload_type in ("epsilon", "degree"):
+            if payload_type in CONTROL_PAYLOAD_TYPES:
                 control_bytes += count * size
             else:
                 model_bytes += count * size

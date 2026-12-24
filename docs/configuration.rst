@@ -49,7 +49,7 @@ Expansion is a uniform, recursive rule applied everywhere under ``grid``:
   expansions.**
 
 The one documented exception: ``topology`` is crossed only with algorithms
-that require a communication graph (``col``, ``cowl``, ``acol``, ``acowl``,
+that require a communication graph (``col``, ``cowl``, ``acol``, ``acowl``, ``swans``,
 ``sim_sacoal_kappa``, ``dis_sacoal_kappa``, ``sim_sacoal_tau``,
 ``dis_sacoal_tau``, ``sim_sacowal_kappa``, ``dis_sacowal_kappa``,
 ``sim_sacowal_tau``, ``dis_sacowal_tau``); topology-free

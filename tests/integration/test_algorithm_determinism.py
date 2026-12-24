@@ -81,6 +81,14 @@ def _build(name: str) -> Any:
         kwargs.update(
             graph=_ring_graph(), consensus_iterations=2, consensus_step_warmup_iterations=2
         )
+    elif name == "swans":
+        kwargs.update(
+            graph=_ring_graph(),
+            consensus_iterations=2,
+            consensus_step_warmup_iterations=2,
+            distance_sensitivity=1.0,
+            minimum_exchange_probability=0.5,
+        )
     elif name == "cowl" or name == "acowl":
         kwargs.update(graph=_ring_graph(), consensus_iterations=2)
     elif name in (
@@ -148,6 +156,7 @@ def test_model_init_is_identical_across_different_algorithms_for_the_same_seed()
         "cowl",
         "acol",
         "acowl",
+        "swans",
         "fedavg",
         "fedprox",
         "sim_sacoal_kappa",
@@ -194,6 +203,7 @@ def test_sacoal_and_sacowal_variants_start_every_agent_from_the_same_model(
         "cowl",
         "acol",
         "acowl",
+        "swans",
         "sim_sacoal_kappa",
         "dis_sacoal_kappa",
         "sim_sacowal_kappa",
