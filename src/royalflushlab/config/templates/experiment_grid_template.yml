@@ -98,14 +98,18 @@ grid:
   # algorithm_time_seconds excludes metric evaluation, confusion-matrix
   # computation, CSV writes, and model-checkpoint serialization. Actual
   # end-to-end wall time is still logged separately.
+  #
+  # The last three suit the smallest workload here (dry_bean). They are reached
+  # before 150 passes, so they do not make any run longer. For a study, use one
+  # grid per dataset: rfl init --dataset dry_bean, fashion_mnist, or cifar10.
   budgets:
     # Passes over the training data. Every synchronous algorithm stops exactly
     # here, and an asynchronous one at most one local training later. Use
     # training_examples instead to give an absolute number.
     training_passes: 150
-    algorithm_time_seconds: 600
-    communication_bytes: 1000000000
-    message_count: 10000
+    algorithm_time_seconds: 26
+    communication_bytes: 36000000
+    message_count: 2700
 
   # This dimension applies only to col, cowl, acol, acowl, sim_sacoal_*,
   # dis_sacoal_*, sim_sacowal_*, and dis_sacowal_*. Topology-free algorithms

@@ -13,9 +13,9 @@ The four budgets
 
    budgets:
      training_passes: 150
-     algorithm_time_seconds: 600
-     communication_bytes: 1000000000
-     message_count: 10000
+     algorithm_time_seconds: 26
+     communication_bytes: 36000000
+     message_count: 2700
 
 - ``training_examples``: total minibatch training examples processed,
   summed across every model owner (not a step/round count, which would be
@@ -40,6 +40,9 @@ they use only ``training_examples`` and ``algorithm_time_seconds``. Every
 other algorithm (``fedavg``, ``fedprox``, and every Consensus-learning /
 Consensus-weighted-learning variant) uses all four. A successful run has
 reached every budget applicable to its algorithm.
+
+Because a run goes on until its last budget, one value that is too high makes
+every run longer. :doc:`comparison_protocol` explains how to choose them.
 
 Algorithm time vs. wall time
 -------------------------------
