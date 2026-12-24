@@ -39,7 +39,9 @@ Applicability
 they use only ``training_examples`` and ``algorithm_time_seconds``. Every
 other algorithm (``fedavg``, ``fedprox``, and every Consensus-learning /
 Consensus-weighted-learning variant) uses all four. A successful run has
-reached every budget applicable to its algorithm.
+reached every budget applicable to its algorithm, with one exception:
+``swans`` may send almost nothing when agents' data differ, so its runs end
+once they reach the training and time budgets.
 
 Because a run goes on until its last budget, one value that is too high makes
 every run longer. :doc:`comparison_protocol` explains how to choose them.

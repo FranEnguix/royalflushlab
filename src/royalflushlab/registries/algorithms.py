@@ -90,6 +90,13 @@ class AlgorithmInfo:
             return NON_COMMUNICATING_BUDGETS
         return ALL_BUDGETS
 
+    @property
+    def required_budgets(self) -> tuple[str, ...]:
+        """Budgets that a run must reach before it may end. Agents of ``swans``
+        may send almost nothing, so waiting for its communication budgets could
+        train far longer than the other algorithms, or never end."""
+        return NON_COMMUNICATING_BUDGETS if self.key == "swans" else self.applicable_budgets
+
     def validate_params(self, params: dict[str, Any]) -> None:
         """Validate a resolved ``params`` mapping for this algorithm.
 

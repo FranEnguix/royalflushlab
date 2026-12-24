@@ -41,13 +41,18 @@ class BudgetController:
         targets: BudgetsConfig,
         applicable_budgets: tuple[str, ...],
         clock: PausableClock,
+        required_budgets: tuple[str, ...] | None = None,
     ) -> None:
         unknown = set(applicable_budgets) - set(BUDGET_NAMES)
         if unknown:
             raise ValueError(f"Unknown applicable budget name(s): {sorted(unknown)}")
         if "training_examples" in applicable_budgets and targets.training_examples is None:
             raise ValueError("Resolve training_passes before building the controller.")
+        required = applicable_budgets if required_budgets is None else required_budgets
+        if not required or not set(required) <= set(applicable_budgets):
+            raise ValueError("required_budgets must be some of the applicable budgets.")
         self.targets = targets
+        self.required_budgets = frozenset(required)
         self.applicable_budgets = frozenset(applicable_budgets)
         self._clock = clock
         self.counters = BudgetCounters()
@@ -92,6 +97,6 @@ class BudgetController:
     def crossed_budgets(self) -> frozenset[str]:
         return frozenset(self._crossed)
 
-    def all_applicable_crossed(self) -> bool:
-        """True once every applicable budget has been reached (run success)."""
-        return self.applicable_budgets <= self._crossed
+    def all_required_crossed(self) -> bool:
+        """True once every budget the run must reach has been reached (run success)."""
+        return self.required_budgets <= self._crossed

@@ -137,3 +137,9 @@ def test_kappa_out_of_range_rejected(key: str) -> None:
 def test_unknown_algorithm_raises() -> None:
     with pytest.raises(ConfigValidationError):
         get_algorithm_info("not_an_algorithm")
+
+
+def test_only_swans_may_end_without_its_communication_budgets() -> None:
+    assert get_algorithm_info("swans").required_budgets == NON_COMMUNICATING_BUDGETS
+    assert get_algorithm_info("acol").required_budgets == ALL_BUDGETS
+    assert get_algorithm_info("local").required_budgets == NON_COMMUNICATING_BUDGETS

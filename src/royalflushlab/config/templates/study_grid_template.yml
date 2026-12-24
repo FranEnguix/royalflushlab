@@ -94,6 +94,14 @@ $dataset_block
       params:
         consensus_iterations: "3 * num_edges // num_agents"
 
+    # A run of swans may end without reaching the byte and message budgets.
+    - name: swans
+      params:
+        consensus_iterations: "3 * num_edges // num_agents"
+        consensus_step_warmup_iterations: "num_agents * 5"
+        distance_sensitivity: 30          # PLACEHOLDER
+        minimum_exchange_probability: 0.0
+
     # PLACEHOLDER: Dis-kappa with 0.3 stands in for the rule from rfl select.
     # Both algorithms must use the same rule and value.
     - name: dis_sacoal_kappa

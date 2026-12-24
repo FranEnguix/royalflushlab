@@ -39,14 +39,16 @@ SWANS communicates less than ACoL when data differ. With the optional
 ``exploration_rounds`` ``R``, the minimum starts at 1 and falls linearly to
 :math:`\gamma` over the agent's first ``R`` local rounds.
 
-With :math:`\gamma = 0`, agents with different data may never exchange models.
-If no pair is similar, the run may then never reach its byte and message
-budgets, so use a small :math:`\gamma` or low values for those budgets.
+With :math:`\gamma = 0`, agents with different data may never exchange models. A
+run therefore ends once it has reached its training and time budgets, even if it
+sent too little to reach the byte and message budgets. Comparisons at a budget
+leave out the runs that did not reach it.
 
 - **Model ownership**: one model per agent.
 - **Communication**: one fingerprint per neighbor at the start, then as
   :doc:`acol` for the exchanges that take place.
-- **Applicable budgets**: all four.
+- **Applicable budgets**: all four, but a run may end without reaching bytes and
+  messages.
 - **Topology**: required.
 - **Starting weights**: must be shared, or fingerprints are not comparable.
 - **Limitation**: agents with the same inputs but different labels for them

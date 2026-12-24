@@ -53,10 +53,10 @@ def test_dataset_template_expands_to_the_final_comparison(tmp_path: Path, datase
     assert "Warning" not in result.output
 
     experiments = [yaml.safe_load(f.read_text(encoding="utf-8")) for f in queue.glob("*.yml")]
-    # 6 algorithms with a network x 3 distributions x 2 agent counts x 2 networks,
+    # 7 algorithms with a network x 3 distributions x 2 agent counts x 2 networks,
     # plus 4 without one x 3 x 2.
-    assert len(experiments) == 96
-    assert len({_algorithm(e) for e in experiments}) == 10
+    assert len(experiments) == 108
+    assert len({_algorithm(e) for e in experiments}) == 11
     assert {e["num_agents"] for e in experiments} == {10, 20}
     assert {e["topology"]["name"] for e in experiments if "topology" in e} == {
         "small_world",

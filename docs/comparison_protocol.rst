@@ -187,8 +187,8 @@ differ in how partners are chosen:
 
 - ``consensus_rule``: ``cowl`` against ``col``, ``acowl`` against ``acol``, and
   SACowaL against SACoaL with the same partner rule.
-- ``partner_choice``: SACoaL and SACowaL against the asynchronous algorithm of
-  their family, which draws partners at random.
+- ``partner_choice``: SACoaL, SACowaL, and SWANS against the asynchronous
+  algorithm of their family, which draws partners at random.
 
 SACoaL and SACowaL train once and exchange models before their first round. That
 step is part of the algorithm, and its training and messages count toward every
@@ -253,7 +253,7 @@ Step 2: tune every algorithm
 -------------------------------
 
 Every algorithm tries the same learning rates. An algorithm with a parameter of
-its own, such as ``fedprox``, also tries that. Put ``lr`` next to the name, not
+its own, such as ``fedprox`` or ``swans``, also tries that. Put ``lr`` next to the name, not
 under ``training``:
 
 .. code-block:: yaml
@@ -264,6 +264,13 @@ under ``training``:
      - name: fedprox
        lr: [0.0003, 0.001, 0.003, 0.01, 0.03]
        params: {mu: [0.01, 0.1, 1.0]}
+     - name: swans
+       lr: [0.0003, 0.001, 0.003, 0.01, 0.03]
+       params:
+         consensus_iterations: "3 * num_edges // num_agents"
+         consensus_step_warmup_iterations: "num_agents * 5"
+         distance_sensitivity: [10, 30, 100]
+         minimum_exchange_probability: 0.0
      # ... the other algorithms, SACoaL and SACowaL with the rule chosen in
      # step 1
 
@@ -288,8 +295,9 @@ replace its algorithms with the entries of
      --selection selection/selection.json --tuning tuning/tuning.json
 
 It stops if a seed was already used for choosing, if SACoaL or SACowaL was not run
-with the chosen partner rule, or if an algorithm was not run as tuned. SACoaL and SACowaL with the chosen rule are the
-references of the paired comparisons (see :doc:`analysis`).
+with the chosen partner rule, or if an algorithm was not run as tuned. SACoaL and SACowaL
+with the chosen rule are the references of the paired comparisons (see
+:doc:`analysis`). Add ``--reference swans`` to compare SWANS with every algorithm.
 
 Decide which budget, metric, and measure is the main result before looking at the
 results. The score when the ``training_examples`` budget was reached is the usual

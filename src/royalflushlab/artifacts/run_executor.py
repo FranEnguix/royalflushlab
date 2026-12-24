@@ -634,6 +634,7 @@ def execute_run(
     budget_controller = BudgetController(
         targets=experiment.budgets.resolve(training_pool_size=training_pool_size),
         applicable_budgets=algo_info_applicable,
+        required_budgets=algo_info.required_budgets,
         clock=algo_clock,
     )
 
@@ -831,7 +832,7 @@ def execute_run(
         )
 
         process_action(algorithm.initialize())
-        while not budget_controller.all_applicable_crossed():
+        while not budget_controller.all_required_crossed():
             process_action(algorithm.run_next_action())
 
         final_models = dict(algorithm.agent_models())

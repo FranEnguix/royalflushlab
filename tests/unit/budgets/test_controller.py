@@ -84,7 +84,7 @@ def test_atomic_action_can_cross_multiple_targets_together() -> None:
         "communication_bytes",
         "message_count",
     }
-    assert controller.all_applicable_crossed()
+    assert controller.all_required_crossed()
 
 
 def test_target_not_reported_twice() -> None:
@@ -114,10 +114,10 @@ def test_success_requires_every_applicable_budget() -> None:
     )
     controller.record_training_examples(1)
     controller.complete_action()
-    assert not controller.all_applicable_crossed()
+    assert not controller.all_required_crossed()
     controller.record_communication(num_bytes=0, num_messages=1)
     controller.complete_action()
-    assert controller.all_applicable_crossed()
+    assert controller.all_required_crossed()
 
 
 def test_algorithm_time_budget_crossed_via_clock_advance_alone() -> None:
@@ -133,3 +133,29 @@ def test_unknown_applicable_budget_name_rejected() -> None:
     clock.start()
     with pytest.raises(ValueError):
         BudgetController(targets=_targets(), applicable_budgets=("not_a_budget",), clock=clock)
+
+
+def test_a_run_may_end_without_a_budget_that_is_not_required() -> None:
+    fake = FakeClock()
+    clock = PausableClock(time_fn=fake)
+    clock.start()
+    controller = BudgetController(
+        targets=_targets(),
+        applicable_budgets=("training_examples", "communication_bytes"),
+        required_budgets=("training_examples",),
+        clock=clock,
+    )
+    controller.record_training_examples(10)
+    assert controller.complete_action() == {"training_examples"}
+    assert controller.all_required_crossed()
+    assert "communication_bytes" not in controller.crossed_budgets
+
+
+def test_required_budgets_must_be_applicable() -> None:
+    with pytest.raises(ValueError, match="required_budgets"):
+        BudgetController(
+            targets=_targets(),
+            applicable_budgets=("training_examples",),
+            required_budgets=("message_count",),
+            clock=PausableClock(time_fn=FakeClock()),
+        )

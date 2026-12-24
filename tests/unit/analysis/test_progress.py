@@ -60,7 +60,9 @@ def test_a_share_without_a_close_evaluation_is_left_out(tmp_path: Path) -> None:
 
 
 def test_planned_pairs_differ_in_one_thing() -> None:
-    pairs = planned_pairs(["col", "cowl", "acol", "acowl", "sim_sacoal_tau", "sim_sacowal_tau"])
+    pairs = planned_pairs(
+        ["col", "cowl", "acol", "acowl", "swans", "sim_sacoal_tau", "sim_sacowal_tau"]
+    )
     assert pairs == {
         "consensus_rule": [
             ("cowl", "col"),
@@ -70,6 +72,7 @@ def test_planned_pairs_differ_in_one_thing() -> None:
         "partner_choice": [
             ("sim_sacoal_tau", "acol"),
             ("sim_sacowal_tau", "acowl"),
+            ("swans", "acol"),
         ],
     }
 
