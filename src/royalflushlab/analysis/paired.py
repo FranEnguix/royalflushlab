@@ -226,7 +226,13 @@ def plot_paired_differences(
             f"<br><sup>{MEASURES[measure].capitalize()}</sup>"
         ),
         xaxis_title=f"{display_metric_name(metric_name)} difference ({better} favors the first)",
-        yaxis={"categoryorder": "array", "categoryarray": labels[::-1], "automargin": True},
+        yaxis={
+            # Without the type, an empty first series makes Plotly pick a numeric axis.
+            "type": "category",
+            "categoryorder": "array",
+            "categoryarray": labels[::-1],
+            "automargin": True,
+        },
         width=900,
         height=max(400, 180 + 28 * len(comparisons)),
         legend={"orientation": "h", "y": 1.02, "yanchor": "bottom", "x": 0},
