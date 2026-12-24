@@ -25,6 +25,46 @@ dataset. No step before the last one reads a test metric.
      - Test
      - ``rfl analyze``
 
+Conditions to compare
+------------------------
+
+An algorithm can win on one network and lose on another, so run the final
+comparison on several:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Factor
+     - Values
+     - What it shows
+   * - Data distribution
+     - IID, Dirichlet 0.5, Dirichlet 0.1
+     - The cost of label skew. With IID data the agents' models should be alike,
+       so a gain from choosing partners that is as large there has another cause.
+   * - Topology
+     - Small world, complete
+     - The effect of having few or many neighbors. Coalition algorithms have the
+       most partners to choose from on a complete network.
+   * - Number of agents
+     - For example 10 and 20
+     - The effect of more agents, each with less data
+
+.. code-block:: yaml
+
+   data_distribution:
+     - name: iid
+     - {name: dirichlet, alpha: [0.5, 0.1]}
+   num_agents: [10, 20]
+   topology:
+     - {source: generated, seed_policy: fixed, name: small_world, k: 4, p: 0.2, seed: 42}
+     - {source: generated, seed_policy: fixed, name: complete}
+
+On a complete network, one iteration of ``cowl`` gives every agent the average of
+all models, much like ``fedavg`` without a server.
+
+``rfl analyze`` compares the algorithms on each topology separately, and then
+each algorithm across topologies and numbers of agents (see :doc:`analysis`).
+
 Same training and same communication
 --------------------------------------
 
@@ -72,7 +112,14 @@ same learning rate for all of them:
 ``rfl select --project NAME`` chooses one winner per dataset, and writes its
 entry to ``selection/{dataset}__{model}__selected_algorithm.yml``. The score is
 macro F1 on validation data when the budget was reached, averaged over seeds and
-then over data distributions.
+then over data distributions, topologies, and numbers of agents. The best variant
+can depend on the number of neighbors, so choose it on every topology of the final
+comparison, not on one.
+
+``consensus_iterations`` and ``consensus_step_warmup_iterations`` differ between
+networks when they are matched as above. They are not part of what is chosen, and
+the file with the chosen algorithm leaves them out in that case: copy the
+expressions from the grid.
 
 Agent models are scored on every agent's validation data together
 (``split = validation_pooled``). Under label skew, an agent's own validation data

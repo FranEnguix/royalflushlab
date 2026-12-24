@@ -35,6 +35,10 @@ Output layout:
   between each reference and the other algorithms (see
   :mod:`royalflushlab.analysis.paired`), written only with ``--selection`` or
   ``--reference``.
+- ``by_budget/{budget_name}/network/``: how each algorithm changes with the
+  topology and the number of agents (see
+  :mod:`royalflushlab.analysis.network_effects`), written only if the project
+  has several of either. Everything else is written once per topology.
 - ``by_budget/{budget_name}/{group}/summary/``: cross-distribution views
   spanning every distribution swept within one "study" (a group of
   comparison cells sharing everything except ``data_distribution`` --
@@ -60,6 +64,7 @@ from royalflushlab.analysis.energy_plots import (
     without_incomparable_energy,
 )
 from royalflushlab.analysis.manifest import write_manifest
+from royalflushlab.analysis.network_effects import write_network_effects
 from royalflushlab.analysis.paired import write_paired_comparisons
 from royalflushlab.analysis.plots import (
     plot_coalition_evolution,
@@ -288,6 +293,14 @@ def run_analyze(
                         groups=scope.groups,
                     )
                 )
+
+            network_tables, network_plots = write_network_effects(
+                _compared_records(records, selection),
+                analysis_seed=analysis_seed,
+                by_budget_dir=by_budget_dir,
+            )
+            written_tables.extend(network_tables)
+            written_plots.extend(network_plots)
     finally:
         kaleido.stop_sync_server()
 
@@ -304,6 +317,17 @@ def run_analyze(
         f"Wrote {len(written_tables)} table(s) and {len(written_plots)} plot(s) for "
         f"{len(cell_labels)} comparison cell(s) to '{analysis_output}'."
     )
+
+
+def _compared_records(
+    records: list[ExperimentRecord], selection: Selection | None
+) -> list[ExperimentRecord]:
+    """``records`` without the coalition variants that were not chosen."""
+    return [
+        r
+        for r in records
+        if comparison_members(selection, workload_label(r), [r.experiment.algorithm.name])
+    ]
 
 
 def _representative_owner(algo_name: str) -> str:

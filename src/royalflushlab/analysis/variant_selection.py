@@ -9,8 +9,9 @@ Both are made on projects whose seeds are not reused in the final comparison,
 and never read a test metric. A candidate is an algorithm together with its
 parameters and learning rate. Its score is macro F1 on validation data when the
 budget was reached, averaged over seeds and then over comparison cells, so that
-every data distribution counts the same. The highest mean wins; ties go to the
-lower mean rank, then to the algorithm identifier.
+every data distribution, topology, and number of agents counts the same. The
+highest mean wins; ties go to the lower mean rank, then to the algorithm
+identifier.
 """
 
 from __future__ import annotations
@@ -42,6 +43,10 @@ SELECTION_RULE = (
     "highest mean validation score when the budget was reached, cells weighted equally; "
     "ties by lower mean rank, then algorithm identifier"
 )
+
+COMMUNICATION_PARAMS = frozenset({"consensus_iterations", "consensus_step_warmup_iterations"})
+"""Set by the network so that every algorithm communicates the same. They differ
+between topologies and agent counts, and are never what is being chosen."""
 
 Block = tuple[str, int]
 """Comparison cell key and run seed."""
@@ -102,6 +107,31 @@ def group_by_workload(records: list[ExperimentRecord]) -> dict[str, list[Experim
 
 def _candidate_key(algorithm: dict[str, Any]) -> str:
     return json.dumps(algorithm, sort_keys=True)
+
+
+def without_communication_params(algorithm: dict[str, Any]) -> dict[str, Any]:
+    if "params" not in algorithm:
+        return algorithm
+    params = {k: v for k, v in algorithm["params"].items() if k not in COMMUNICATION_PARAMS}
+    rest = {key: value for key, value in algorithm.items() if key != "params"}
+    return {**rest, "params": params} if params else rest
+
+
+def _candidate_keys(records: list[ExperimentRecord]) -> dict[str, str]:
+    """Experiment identifier -> candidate. Communication parameters are part of a
+    candidate only when it used the same ones on every network."""
+    variants: dict[str, set[str]] = defaultdict(set)
+    for record in records:
+        algorithm = record.experiment.algorithm.to_dict()
+        key = _candidate_key(without_communication_params(algorithm))
+        variants[key].add(_candidate_key(algorithm))
+    result = {}
+    for record in records:
+        algorithm = record.experiment.algorithm.to_dict()
+        key = _candidate_key(without_communication_params(algorithm))
+        full = variants[key]
+        result[record.experiment_id] = next(iter(full)) if len(full) == 1 else key
+    return result
 
 
 def _mean_over_cells(values: dict[Block, float]) -> float:
@@ -165,10 +195,11 @@ def _validation_score(summary: RunSummary, run_dir: Path) -> float:
 
 def _scores(records: list[ExperimentRecord], *, budget_name: str) -> dict[str, dict[Block, float]]:
     scores: dict[str, dict[Block, float]] = defaultdict(dict)
+    candidates = _candidate_keys(records)
     for cell, cell_records in group_by_cell(records).items():
         for record in cell_records:
             algorithm = record.experiment.algorithm
-            key = _candidate_key(algorithm.to_dict())
+            key = candidates[record.experiment_id]
             for run in record.runs:
                 summary = load_budget_run_summary(
                     run.run_dir,
@@ -180,7 +211,8 @@ def _scores(records: list[ExperimentRecord], *, budget_name: str) -> dict[str, d
                     raise SelectionError(f"'{run.run_dir}' never reached '{budget_name}'.")
                 if (cell, run.seed) in scores[key]:
                     raise SelectionError(
-                        f"Candidate {key} was run twice for seed {run.seed} in the same cell."
+                        f"Candidate {key} was run twice for seed {run.seed} on the same network. "
+                        f"{sorted(COMMUNICATION_PARAMS)} are not tuned: use one value per network."
                     )
                 scores[key][cell, run.seed] = _validation_score(summary, run.run_dir)
     return dict(scores)
@@ -329,7 +361,8 @@ def comparison_members(
 
 
 def _without_lr(algorithm: dict[str, Any]) -> dict[str, Any]:
-    return {key: value for key, value in algorithm.items() if key != "lr"}
+    own = without_communication_params(algorithm)
+    return {key: value for key, value in own.items() if key != "lr"}
 
 
 def check_final_comparison(
@@ -366,7 +399,9 @@ def check_final_comparison(
                     continue
                 if name not in tuned:
                     raise SelectionError(f"'{workload}': '{name}' was never tuned.")
-                if algorithm != tuned[name]:
+                if without_communication_params(algorithm) != without_communication_params(
+                    tuned[name]
+                ):
                     raise SelectionError(
                         f"'{workload}': '{name}' was not run as tuned. Expected {tuned[name]}, "
                         f"found {algorithm}."

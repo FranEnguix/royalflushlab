@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import typer
 import yaml
@@ -21,7 +22,7 @@ from royalflushlab.analysis.variant_selection import (
     tune_algorithms,
     write_selection,
 )
-from royalflushlab.registries.algorithms import display_name_for_algorithm
+from royalflushlab.registries.algorithms import display_name_for_algorithm, get_algorithm_info
 
 FILENAMES = {VARIANT: "selection.json", TUNING: "tuning.json"}
 ALGORITHM_FILE_SUFFIXES = {VARIANT: "selected_algorithm", TUNING: "tuned_algorithms"}
@@ -32,6 +33,23 @@ def _settings(candidate: RankedCandidate) -> str:
     if "lr" in candidate.algorithm:
         settings["lr"] = candidate.algorithm["lr"]
     return ", ".join(f"{name}={value}" for name, value in settings.items())
+
+
+def _missing_params_comment(chosen: list[dict[str, Any]]) -> str:
+    """A reminder for the algorithms whose communication differed between networks."""
+    names = [
+        algorithm["name"]
+        for algorithm in chosen
+        if get_algorithm_info(algorithm["name"]).requires_topology
+        and "consensus_iterations" not in algorithm.get("params", {})
+    ]
+    if not names:
+        return ""
+    return (
+        f"# Add consensus_iterations (and consensus_step_warmup_iterations, if used) to: "
+        f"{', '.join(names)}.\n# They differed between networks. Copy the expressions from the "
+        "grid of this project.\n"
+    )
 
 
 def _ranking_table(selection: Selection, workload: str) -> str:
@@ -50,7 +68,8 @@ def _ranking_table(selection: Selection, workload: str) -> str:
     return build_table(
         caption=(
             f"Validation results for {workload}: macro F1 when the {selection.budget_name} budget "
-            f"was reached, mean over seeds and data distributions. {first} chosen."
+            "was reached, mean over seeds, then over data distributions and networks. "
+            f"{first} chosen."
         ),
         label=f"tab:{selection.kind}-ranking-{workload}",
         column_names=["Algorithm", "Settings", "Mean F1 macro", "Mean rank", "Runs"],
@@ -81,7 +100,8 @@ def run_choice(
     for workload, groups in selection.rankings.items():
         chosen = list(selection.chosen(workload).values())
         (destination / f"{workload}__{ALGORITHM_FILE_SUFFIXES[kind]}.yml").write_text(
-            yaml.safe_dump(chosen, sort_keys=False), encoding="utf-8"
+            _missing_params_comment(chosen) + yaml.safe_dump(chosen, sort_keys=False),
+            encoding="utf-8",
         )
         (destination / f"{workload}__ranking.tex").write_text(
             _ranking_table(selection, workload), encoding="utf-8"

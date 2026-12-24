@@ -14,10 +14,12 @@ from royalflushlab.analysis.comparison_cell import (
     heterogeneity_sort_key,
     study_key,
     study_label,
+    topology_label,
 )
 from royalflushlab.analysis.scan import ExperimentRecord
 from royalflushlab.config.schemas.evaluation_policy import EvaluationPolicy
 from royalflushlab.config.schemas.experiment import ConcreteExperiment
+from royalflushlab.config.schemas.topology import TopologyConfig
 
 BASE = {
     "schema_version": 1,
@@ -140,25 +142,52 @@ def test_topology_free_and_topology_using_algorithms_share_a_cell() -> None:
     assert len(next(iter(groups.values()))) == 2
 
 
-def test_inconsistent_topologies_in_one_cell_raise() -> None:
-    record_ring = _record(
-        "exp-ring",
-        {
-            "name": "col",
-            "params": {"consensus_iterations": 5, "consensus_step_warmup_iterations": 2},
-        },
-        topology={"source": "generated", "seed_policy": "fixed", "name": "ring"},
-    )
-    record_complete = _record(
-        "exp-complete",
-        {
-            "name": "acol",
-            "params": {"consensus_iterations": 5, "consensus_step_warmup_iterations": 2},
-        },
-        topology={"source": "generated", "seed_policy": "fixed", "name": "complete"},
-    )
-    with pytest.raises(ComparisonCellError):
-        group_by_cell([record_ring, record_complete])
+COL = {"name": "col", "params": {"consensus_iterations": 5, "consensus_step_warmup_iterations": 2}}
+RING = {"source": "generated", "seed_policy": "fixed", "name": "ring"}
+COMPLETE = {"source": "generated", "seed_policy": "fixed", "name": "complete"}
+
+
+def test_each_topology_gets_its_own_cell_with_every_topology_free_algorithm() -> None:
+    records = [
+        _record("exp-fedavg", "fedavg"),
+        _record("exp-ring", COL, topology=RING),
+        _record("exp-complete", COL, topology=COMPLETE),
+    ]
+    cells = {
+        cell_label(cell): {r.experiment_id for r in cell}
+        for cell in group_by_cell(records).values()
+    }
+    assert cells == {
+        "dry_bean__mlp4__iid__n003__complete": {"exp-fedavg", "exp-complete"},
+        "dry_bean__mlp4__iid__n003__ring": {"exp-fedavg", "exp-ring"},
+    }
+    studies = group_by_study(records)
+    assert len(studies) == 2
+    assert all(len(cells) == 1 for cells in studies.values())
+
+
+def test_topologies_that_differ_in_any_setting_have_different_labels() -> None:
+    base = {"source": "generated", "name": "small_world", "seed_policy": "fixed"}
+    variants = [
+        {**base, "k": 2, "p": 0.2, "seed": 1},
+        {**base, "k": 4, "p": 0.2, "seed": 1},
+        {**base, "k": 2, "p": 0.3, "seed": 1},
+        {**base, "k": 2, "p": 0.2, "seed": 2},
+        {**base, "k": 2, "p": 0.2, "seed": 1, "seed_policy": "per_run"},
+    ]
+    assert len({topology_label(TopologyConfig.from_dict(v)) for v in variants}) == len(variants)
+
+
+def test_custom_topologies_with_the_same_filename_are_rejected(tmp_path: Path) -> None:
+    records = []
+    for folder in ("a", "b"):
+        path = tmp_path / folder / "net.gml"
+        path.parent.mkdir()
+        path.touch()
+        topology = {"source": "custom", "seed_policy": "fixed", "path": str(path)}
+        records.append(_record(f"exp-{folder}", COL, topology=topology))
+    with pytest.raises(ComparisonCellError, match="both named"):
+        group_by_cell(records)
 
 
 def test_study_key_ignores_distribution_but_not_other_fields() -> None:

@@ -56,7 +56,7 @@ def test_table_warns_when_seeds_cannot_reach_significance() -> None:
         for name, o in (("col", 1), ("local", 0))
     }
     comparisons = _compare(few, ["col"])
-    assert smallest_reachable_p(comparisons) == pytest.approx(0.25)
+    assert smallest_reachable_p([c.n_seeds for c in comparisons]) == pytest.approx(0.25)
     table = paired_table(
         "cell",
         comparisons,

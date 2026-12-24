@@ -63,6 +63,27 @@ class PairedComparison:
     p_holm: float
 
 
+def paired_statistics(
+    differences: list[float], *, lower_is_better: bool, analysis_seed: int
+) -> dict[str, float | int]:
+    """Every statistic of one paired comparison except the adjusted p-value."""
+    rounded = [round(d, DIFFERENCE_DECIMALS) for d in differences]
+    summary = summarize(rounded, analysis_seed=analysis_seed)
+    assert summary.ci_low is not None and summary.ci_high is not None
+    gains = [-d if lower_is_better else d for d in rounded]
+    return {
+        "n_seeds": len(rounded),
+        "mean_difference": summary.mean,
+        "ci_low": summary.ci_low,
+        "ci_high": summary.ci_high,
+        "rank_biserial": rank_biserial(rounded),
+        "wins": sum(g > 0 for g in gains),
+        "ties": sum(g == 0 for g in gains),
+        "losses": sum(g < 0 for g in gains),
+        "p_value": paired_wilcoxon(rounded),
+    }
+
+
 def compare_paired(
     values_by_algorithm: dict[str, dict[int, float]],
     *,
@@ -84,49 +105,34 @@ def compare_paired(
             by_seed = paired_differences(values_by_algorithm[reference], values_by_algorithm[other])
             if len(by_seed) < MINIMUM_SEEDS:
                 continue
-            differences = [round(by_seed[s], DIFFERENCE_DECIMALS) for s in sorted(by_seed)]
-            summary = summarize(differences, analysis_seed=analysis_seed)
-            assert summary.ci_low is not None and summary.ci_high is not None
-            gains = [-d if lower_is_better else d for d in differences]
-            raw.append(
-                PairedComparison(
-                    reference=reference,
-                    other=other,
-                    n_seeds=len(differences),
-                    mean_difference=summary.mean,
-                    ci_low=summary.ci_low,
-                    ci_high=summary.ci_high,
-                    rank_biserial=rank_biserial(differences),
-                    wins=sum(g > 0 for g in gains),
-                    ties=sum(g == 0 for g in gains),
-                    losses=sum(g < 0 for g in gains),
-                    p_value=paired_wilcoxon(differences),
-                    p_holm=1.0,
-                )
+            statistics = paired_statistics(
+                [by_seed[s] for s in sorted(by_seed)],
+                lower_is_better=lower_is_better,
+                analysis_seed=analysis_seed,
             )
+            raw.append(PairedComparison(reference, other, **statistics, p_holm=1.0))  # type: ignore[arg-type]
     adjusted = holm_adjust([c.p_value for c in raw])
     return [
         PairedComparison(**{**asdict(c), "p_holm": p}) for c, p in zip(raw, adjusted, strict=True)
     ]
 
 
-def smallest_reachable_p(comparisons: list[PairedComparison]) -> float:
-    """The lowest Holm-adjusted p these seed counts allow for the strongest
-    result: an exact Wilcoxon test cannot go below 2 / 2^n."""
-    most_seeds = max(c.n_seeds for c in comparisons)
-    return min(1.0, float(len(comparisons) * 2.0 ** (1 - most_seeds)))
+def smallest_reachable_p(seed_counts: list[int]) -> float:
+    """The lowest Holm-adjusted p that comparisons with these seed counts allow
+    for the strongest result: an exact Wilcoxon test cannot go below 2 / 2^n."""
+    return min(1.0, float(len(seed_counts) * 2.0 ** (1 - max(seed_counts))))
 
 
-def _format_p(p: float) -> str:
+def format_p(p: float) -> str:
     return "<0.001" if p < 0.001 else f"{p:.3f}"
 
 
-def _seed_warning(comparisons: list[PairedComparison]) -> str:
-    reachable = smallest_reachable_p(comparisons)
+def seed_warning(seed_counts: list[int]) -> str:
+    reachable = smallest_reachable_p(seed_counts)
     if reachable < SIGNIFICANCE_LEVEL:
         return ""
     return (
-        f" Too few seeds: the smallest adjusted p possible here is {_format_p(reachable)}, "
+        f" Too few seeds: the smallest adjusted p possible here is {format_p(reachable)}, "
         "so no difference can be significant at 0.05."
     )
 
@@ -147,8 +153,8 @@ def paired_table(
             f"{c.mean_difference:+.4f} [{c.ci_low:+.4f}, {c.ci_high:+.4f}]",
             f"{c.rank_biserial:+.2f}",
             f"{c.wins}/{c.ties}/{c.losses}",
-            _format_p(c.p_value).replace("<", "$<$"),
-            _format_p(c.p_holm).replace("<", "$<$"),
+            format_p(c.p_value).replace("<", "$<$"),
+            format_p(c.p_holm).replace("<", "$<$"),
             str(c.n_seeds),
         ]
         for c in comparisons
@@ -159,7 +165,7 @@ def paired_table(
             f"better, global test, {MEASURES[measure]}, {budget_name} budget), {cell_label}. "
             "Reference minus other, with an unadjusted 95% bootstrap CI. Exact two-sided Wilcoxon "
             f"signed-rank test, Holm-adjusted over the {len(comparisons)} comparisons in this "
-            f"table.{_seed_warning(comparisons)}"
+            f"table.{seed_warning([c.n_seeds for c in comparisons])}"
         ),
         label=f"tab:paired-{budget_name}-{metric_name}-{measure}-{cell_label}",
         column_names=[

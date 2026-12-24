@@ -7,28 +7,27 @@ is deliberately the *inter-family* cell: `local`/`centralized`/`fedavg`/
 `fedprox` carry no topology at all, while `col`/`cowl`/`acol`/`acowl`/
 `sim_sacoal_*`/`dis_sacoal_*`/`sim_sacowal_*`/`dis_sacowal_*` do, and the
 design doc's own template groups all sixteen algorithms into a single
-comparison ("Inter-family comparison"). A missing topology therefore does
-not, by itself, put an algorithm in a different cell from one that has a
-topology. What *is* required
-("all algorithms that use a topology must use the same resolved topology
-for a given run seed") is validated separately by
-:func:`validate_topology_consistency`, which raises rather than silently
-merging genuinely incompatible topology-based results.
+comparison ("Inter-family comparison"). A missing topology therefore
+does not, by itself, put an algorithm in a different cell from one that has a
+topology. Algorithms that use different topologies are never in the same cell:
+each topology gets its own, and the topology-free algorithms are repeated in
+every one of them, because their results do not depend on it.
 """
 
 from __future__ import annotations
 
 import json
 from collections import defaultdict
+from pathlib import Path
 
 from royalflushlab.analysis.scan import ExperimentRecord
 from royalflushlab.config.schemas.experiment import ConcreteExperiment
+from royalflushlab.config.schemas.topology import TopologyConfig
 from royalflushlab.config.schemas.training import SHARED_INITIAL_WEIGHTS
 
 
 class ComparisonCellError(ValueError):
-    """Raised when a nominal comparison cell contains genuinely incompatible
-    topology-based experiments (different topology definitions)."""
+    """Raised when two different topologies would share one label."""
 
 
 def cell_key(record: ExperimentRecord) -> str:
@@ -43,13 +42,60 @@ def cell_key(record: ExperimentRecord) -> str:
     return json.dumps(payload, sort_keys=True)
 
 
+def topology_label(topology: TopologyConfig) -> str:
+    """A filename-safe label with every setting that defines the topology."""
+    if topology.source == "custom":
+        assert topology.path is not None
+        return f"custom_{Path(topology.path).stem}"
+    assert topology.name is not None
+    parts = [topology.name]
+    if topology.name == "small_world":
+        parts += [f"k{topology.k}", f"p{topology.p}", f"s{topology.seed}"]
+    if topology.seed_policy == "per_run":
+        parts.append("per_run")
+    return "_".join(parts)
+
+
+def _topology_label_of(records: list[ExperimentRecord]) -> list[str]:
+    """The label of the cell's or study's one topology; empty if none of its algorithms uses one."""
+    labels = {topology_label(t) for r in records if (t := r.experiment.topology) is not None}
+    return sorted(labels)
+
+
+def split_by_topology(records: list[ExperimentRecord]) -> dict[str, list[ExperimentRecord]]:
+    """Topology label -> the records that use it, plus every topology-free one.
+
+    Records without any topology are one group, under an empty label.
+
+    Raises:
+        ComparisonCellError: if two different topologies have the same label.
+    """
+    topologies: dict[str, TopologyConfig] = {}
+    for record in records:
+        topology = record.experiment.topology
+        if topology is None:
+            continue
+        label = topology_label(topology)
+        if topologies.setdefault(label, topology) != topology:
+            raise ComparisonCellError(
+                f"Two different topologies are both named '{label}'. Analyze them as separate "
+                "projects, or rename one custom topology file."
+            )
+    if not topologies:
+        return {"": list(records)}
+    return {
+        label: [r for r in records if r.experiment.topology in (None, topology)]
+        for label, topology in sorted(topologies.items())
+    }
+
+
 def _initial_weights_label(experiment: ConcreteExperiment) -> list[str]:
     """Names only the exceptions, so default studies keep short filenames."""
     initial_weights = experiment.training.initial_weights
     return [] if initial_weights == SHARED_INITIAL_WEIGHTS else [f"{initial_weights}_init"]
 
 
-def _distribution_label(record: ExperimentRecord) -> str:
+def distribution_label(record: ExperimentRecord) -> str:
     distribution = record.experiment.data_distribution
     if distribution.alpha is not None:
         return f"{distribution.name}_{distribution.alpha}"
@@ -103,6 +149,7 @@ def study_label(records: list[ExperimentRecord]) -> str:
             experiment.workload.dataset.name,
             experiment.workload.model.name,
             f"n{experiment.num_agents:03d}",
+            *_topology_label_of(records),
             *_initial_weights_label(experiment),
         ]
     )
@@ -112,40 +159,29 @@ def group_by_study(
     records: list[ExperimentRecord],
 ) -> dict[str, dict[str, list[ExperimentRecord]]]:
     """Groups records into studies, then by cell within each study --
-    ``{study_key: {cell_key: records}}``. Use together with :func:`group_by_cell`
-    when a view needs every distribution's cells at once (e.g. the
-    per-budget cross-distribution summary), never to merge their
+    ``{study_key: {cell_key: records}}``. A study has one topology. Use together
+    with :func:`group_by_cell` when a view needs every distribution's cells at
+    once (e.g. the per-budget cross-distribution summary), never to merge their
     aggregations."""
     records_by_study: dict[str, list[ExperimentRecord]] = defaultdict(list)
     for record in records:
         records_by_study[study_key(record)].append(record)
     return {
-        study: group_by_cell(study_records) for study, study_records in records_by_study.items()
+        f"{study}{label}": group_by_cell(topology_records)
+        for study, study_records in records_by_study.items()
+        for label, topology_records in split_by_topology(study_records).items()
     }
-
-
-def validate_topology_consistency(records: list[ExperimentRecord]) -> None:
-    """Raise if topology-using records in the same cell disagree on topology."""
-    topologies = {
-        json.dumps(record.experiment.topology.to_dict(), sort_keys=True)
-        for record in records
-        if record.experiment.topology is not None
-    }
-    if len(topologies) > 1:
-        raise ComparisonCellError(
-            "Comparison cell contains topology-based experiments with different "
-            f"topology definitions: {sorted(topologies)}. These are not a valid "
-            "comparison cell and must be split into separate projects/analyses."
-        )
 
 
 def group_by_cell(records: list[ExperimentRecord]) -> dict[str, list[ExperimentRecord]]:
     groups: dict[str, list[ExperimentRecord]] = defaultdict(list)
     for record in records:
         groups[cell_key(record)].append(record)
-    for cell_records in groups.values():
-        validate_topology_consistency(cell_records)
-    return dict(groups)
+    return {
+        f"{cell}{label}": topology_records
+        for cell, cell_records in groups.items()
+        for label, topology_records in split_by_topology(cell_records).items()
+    }
 
 
 def cell_label(records: list[ExperimentRecord]) -> str:
@@ -163,8 +199,9 @@ def cell_label(records: list[ExperimentRecord]) -> str:
         [
             experiment.workload.dataset.name,
             experiment.workload.model.name,
-            _distribution_label(records[0]),
+            distribution_label(records[0]),
             f"n{experiment.num_agents:03d}",
+            *_topology_label_of(records),
             *_initial_weights_label(experiment),
         ]
     )

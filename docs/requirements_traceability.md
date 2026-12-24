@@ -121,6 +121,7 @@ exist in code.
 | --- | --- | --- |
 | Project scan of successful outputs | `analysis/scan.py` | `tests/unit/analysis/test_scan.py` |
 | Comparison-cell validation | `analysis/comparison_cell.py` | `tests/unit/analysis/test_comparison_cell.py` |
+| Effect of topology and number of agents | `analysis/network_effects.py` | `tests/integration/test_select_and_compare.py` |
 | Run-level aggregation (centralized/server/local/DFL) | `analysis/aggregate.py` | `tests/unit/analysis/test_aggregate.py` |
 | Mean/SD/median/bootstrap CI (10,000 resamples) | `analysis/statistics.py` | `tests/unit/analysis/test_statistics.py` |
 | Paired differences | `analysis/statistics.py` | `tests/unit/analysis/test_statistics.py` |

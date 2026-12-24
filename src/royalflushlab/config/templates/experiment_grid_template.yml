@@ -116,6 +116,10 @@ grid:
   # even k, so "2 * (num_agents // 4)" rounds num_agents // 2 down to the
   # nearest even value instead of using it directly (which is odd whenever
   # num_agents is not a multiple of 4).
+  #
+  # To compare topologies, use a list, for example this one and
+  # {source: generated, seed_policy: fixed, name: complete}. rfl analyze
+  # compares the algorithms on each topology separately.
   topology:
     source: generated
     seed_policy: fixed

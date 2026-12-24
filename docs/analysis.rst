@@ -18,13 +18,11 @@ distribution policy, agent count, run seeds, model, trainer/loss/
 optimizer/batch/epoch policy, topology definition where applicable,
 evaluation split/metric definitions, all four budgets). The algorithm
 identifier and its own parameters are the intended variable.
-Topology is deliberately **excluded** from the cell key itself
-(``royalflushlab.analysis.comparison_cell.cell_key``) because
-inter-family comparison must place topology-free algorithms (``local``,
-``fedavg``, ...) in the same cell as topology-using ones
-(``sim_sacoal_kappa``, ...); ``validate_topology_consistency`` instead raises
-``ComparisonCellError`` if two topology-*using* members of the same cell
-disagree on their resolved topology for a given run seed.
+A project can contain several topologies. Each one gets its own cell, named
+after it (for example ``..__n010__complete``), and the topology-free algorithms
+(``local``, ``centralized``, ``fedavg``, ``fedprox``) are repeated in every one
+of them, because their results do not depend on it. Algorithms that ran on
+different topologies are never in the same table.
 
 The global-test split is never used to select a model, tune a
 hyperparameter, or choose an experiment — only to report descriptively
@@ -255,7 +253,7 @@ Studies and cross-distribution summaries
 
 A **comparison cell** fixes ``data_distribution`` as one of its key
 fields (two Dirichlet ``alpha`` values are different cells, never
-pooled). A **study**
+pooled), and has at most one topology. A **study**
 (``royalflushlab.analysis.comparison_cell.study_key``/
 ``group_by_study``) is a group of cells sharing every other cell
 dimension -- the set of cells one would naturally want to view *side by
@@ -328,6 +326,28 @@ in the other, all as mean ± SD across seeds. Utilization is device-wide (see :d
 recorded before utilization was sampled show only the memory panel, and a
 ``device: cpu`` study writes no GPU plot. ``device: mps`` runs never have
 utilization, so they show only memory.
+
+When a project has several topologies or several numbers of agents,
+``by_budget/{budget}/network/`` shows how each algorithm changes with them, for
+one dataset and distribution at a time
+(``royalflushlab.analysis.network_effects``):
+
+- ``{metric}_by_topology``: the same algorithm and number of agents on each
+  topology, compared with the sparsest one (ring, small world, custom,
+  complete).
+- ``{metric}_by_agents``: the same algorithm and topology with each number of
+  agents, compared with the smallest. The dataset does not grow, so more agents
+  also means less data for each of them.
+
+Each has a plot and a table of differences paired by seed, with an exact Wilcoxon
+test, Holm-adjusted over the table, and the data sent on both networks. One CSV
+per dataset and distribution has every number. ``centralized`` is left out of the
+tests, because no network changes it. With ``--selection``, only the chosen
+variant is included.
+
+A denser topology sends much more data for the same training, so its score alone
+does not show that it is a better choice: read it next to the data sent, or use
+the ``communication_bytes`` budget.
 
 Within each group folder, a ``summary/`` subfolder holds the
 cross-distribution views for that group's study, each spanning every

@@ -40,15 +40,27 @@ def _algorithm(name: str, *, kappa: float, lr: float | None) -> dict[str, Any]:
 
 
 def _run(
-    root: Path, name: str, seeds: list[int], *, kappa: float = 0.5, lr: float | None = None
+    root: Path,
+    name: str,
+    seeds: list[int],
+    *,
+    kappa: float = 0.5,
+    lr: float | None = None,
+    topology: dict[str, Any] = RING_TOPOLOGY,
+    iterations: int = 1,
+    num_agents: int = 3,
 ) -> None:
+    algorithm = _algorithm(name, kappa=kappa, lr=lr)
+    if "params" in algorithm:
+        algorithm["params"]["consensus_iterations"] = iterations
     populate_output_tree(
         root,
         root / "graphs",
         build_experiment(
-            f"exp-{name}-{lr}",
-            algorithm=_algorithm(name, kappa=kappa, lr=lr),
-            topology=RING_TOPOLOGY if name in VARIANTS else None,
+            f"exp-{name}-{kappa}-{topology['name']}-{num_agents}-{lr}",
+            algorithm=algorithm,
+            topology=topology if name in VARIANTS else None,
+            num_agents=num_agents,
         ),
         seeds=seeds,
     )
@@ -260,3 +272,113 @@ def test_final_comparison_must_use_the_tuned_settings(
     rejected = _analyze(final_root, selection_root, *tuning)
     assert rejected.exit_code == 1
     assert "not run as tuned" in rejected.output
+
+
+COMPLETE = {"source": "generated", "seed_policy": "fixed", "name": "complete"}
+NUM_AGENTS = 4  # with 3 agents, a ring is already complete
+
+
+def _run_on_both(root: Path, name: str, seeds: list[int], *, kappa: float = 0.5) -> None:
+    """The dense network needs more pairwise iterations to communicate as much."""
+    for topology, iterations in ((RING_TOPOLOGY, 1), (COMPLETE, 2)):
+        _run(root, name, seeds, kappa=kappa, topology=topology, iterations=iterations,
+             num_agents=NUM_AGENTS)  # fmt: skip
+
+
+def test_one_variant_is_chosen_over_every_topology(tmp_path: Path) -> None:
+    root = tmp_path / "choose"
+    for name in VARIANTS:
+        _run_on_both(root, name, SELECTION_SEEDS)
+    # The first variant is best on the ring, but by less than it loses on the other network.
+    scores = {
+        ("sim_sacoal_kappa", "ring"): 0.9,
+        ("dis_sacowal_kappa", "ring"): 0.8,
+        ("sim_sacoal_kappa", "complete"): 0.3,
+        ("dis_sacowal_kappa", "complete"): 0.6,
+    }
+    for path in root.glob("analyzetest/*/*/*/*/run_seed*/common/global_metrics.csv"):
+        ((_, score),) = [
+            (k, v) for k, v in scores.items() if f"exp-{k[0]}" in str(path) and k[1] in str(path)
+        ]
+        pd.read_csv(path).assign(metric_value=score).to_csv(path, index=False)
+
+    result = _select(root)
+
+    assert result.exit_code == 0, result.output
+    chosen = json.loads((root / "selection" / "selection.json").read_text())
+    (best, _) = chosen["rankings"][WORKLOAD]["variant"]
+    assert best["algorithm"]["name"] == "dis_sacowal_kappa"
+    assert best["mean_value"] == pytest.approx(0.7)
+    assert best["n_blocks"] == 2 * len(SELECTION_SEEDS)
+    entry = (root / "selection" / f"{WORKLOAD}__selected_algorithm.yml").read_text()
+    assert "Add consensus_iterations" in entry
+    assert "consensus_iterations" not in yaml.safe_load(entry)[0]["params"]
+
+    final_root = tmp_path / "final"
+    _run_on_both(final_root, "dis_sacowal_kappa", [1, 2])
+    _run(final_root, "fedavg", [1, 2], num_agents=NUM_AGENTS)
+    accepted = _analyze(final_root, root)
+    assert accepted.exit_code == 0, accepted.output
+    assert "2 comparison cell(s)" in accepted.output
+
+
+def test_two_values_of_the_same_communication_setting_are_not_tuned(tmp_path: Path) -> None:
+    for iterations in (1, 2):
+        _run(tmp_path, "dis_sacowal_kappa", SELECTION_SEEDS, lr=iterations / 100,
+             iterations=iterations)  # fmt: skip
+        for path in tmp_path.glob("analyzetest/*/*/*/*/experiment.yml"):
+            raw = yaml.safe_load(path.read_text())
+            raw["algorithm"].pop("lr", None)
+            path.write_text(yaml.safe_dump(raw))
+    result = _select(tmp_path)
+    assert result.exit_code == 1
+    assert "are not tuned" in result.output
+
+
+def test_network_effects_are_paired_by_seed(tmp_path: Path) -> None:
+    seeds = [1, 2, 3]
+    for num_agents in (4, 5):
+        _run(tmp_path, "fedavg", seeds, num_agents=num_agents)
+        for topology in (RING_TOPOLOGY, COMPLETE):
+            _run(tmp_path, "dis_sacowal_kappa", seeds, topology=topology, num_agents=num_agents)
+
+    result = _cli(
+        "analyze", "--project", "analyzetest", "--output-root", tmp_path,
+        "--analysis-output", tmp_path / "analysis",
+    )  # fmt: skip
+
+    assert result.exit_code == 0, result.output
+    assert "4 comparison cell(s)" in result.output
+    output = tmp_path / "analysis" / "by_budget" / "training_examples" / "network"
+    frame = pd.read_csv(output / "dry_bean__mlp4__iid__network_effects.csv")
+    frame = frame[frame["metric_name"] == "f1_macro"].set_index(["effect", "algorithm", "fixed"])
+    assert set(frame.index) == {
+        ("topology", "dis_sacowal_kappa", "4 agents"),
+        ("topology", "dis_sacowal_kappa", "5 agents"),
+        ("agents", "dis_sacowal_kappa", "Ring"),
+        ("agents", "dis_sacowal_kappa", "Complete"),
+        ("agents", "fedavg", "No topology"),
+    }
+    row = frame.loc[("agents", "fedavg", "No topology")]
+    assert (row["baseline"], row["other"], row["n_seeds"]) == ("4 agents", "5 agents", 3)
+
+    def score(num_agents: int, seed: int) -> float:
+        name = f"exp-fedavg-0.5-ring-{num_agents}-None"
+        (metrics,) = tmp_path.glob(
+            f"analyzetest/*/*/*/{name}/run_seed{seed}/common/global_metrics.csv"
+        )
+        manifest = pd.read_csv(metrics.parents[1] / "checkpoints" / "checkpoint_manifest.csv")
+        reached = manifest[manifest["checkpoint_kind"] == "training_work"]["checkpoint_id"].iloc[0]
+        rows = pd.read_csv(metrics)
+        rows = rows[
+            (rows["checkpoint_id"] == reached)
+            & (rows["split"] == "test")
+            & (rows["metric_name"] == "f1_macro")
+        ]
+        return float(rows["metric_value"].iloc[0])
+
+    expected = sum(score(5, s) - score(4, s) for s in seeds) / len(seeds)
+    assert row["mean_difference"] == pytest.approx(expected)
+    for effect in ("topology", "agents"):
+        assert (output / f"dry_bean__mlp4__iid__f1_macro_by_{effect}.png").stat().st_size > 0
+        assert (output / f"dry_bean__mlp4__iid__f1_macro_by_{effect}.tex").exists()
