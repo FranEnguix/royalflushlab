@@ -62,6 +62,12 @@ def test_dataset_template_expands_to_the_final_comparison(tmp_path: Path, datase
         "small_world",
         "complete",
     }
+    # A single drawing of a small world network would decide the conclusions.
+    assert {
+        (e["topology"]["name"], e["topology"]["seed_policy"])
+        for e in experiments
+        if "topology" in e
+    } == {("small_world", "per_run"), ("complete", "fixed")}
     assert {e["runtime"]["runs"] for e in experiments} == {10}
 
 

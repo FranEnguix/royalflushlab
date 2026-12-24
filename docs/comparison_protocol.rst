@@ -56,8 +56,15 @@ comparison on several:
      - {name: dirichlet, alpha: [0.5, 0.1]}
    num_agents: [10, 20]
    topology:
-     - {source: generated, seed_policy: fixed, name: small_world, k: 4, p: 0.2, seed: 42}
+     - {source: generated, seed_policy: per_run, name: small_world, k: 4, p: 0.2, seed: 42}
      - {source: generated, seed_policy: fixed, name: complete}
+
+With ``seed_policy: per_run``, each run seed has its own small world network, which
+every algorithm shares. Comparisons stay paired by seed, and the conclusions are
+about small world networks with these settings instead of one drawing. A single
+drawing can be unusual: with 20 agents and seed 42, it is less clustered than a
+random network with as many connections. With only 10 agents, small world and random
+networks are hard to tell apart, so describe that one as sparse.
 
 On a complete network, one iteration of ``cowl`` gives every agent the average of
 all models, much like ``fedavg`` without a server.

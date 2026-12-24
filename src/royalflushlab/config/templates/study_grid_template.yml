@@ -60,8 +60,10 @@ $dataset_block
     communication_bytes: $communication_bytes
     message_count: $message_count
 
+  # Each run seed has its own small world network, shared by every algorithm, so
+  # the conclusions are not about a single drawing of it.
   topology:
-    - {source: generated, seed_policy: fixed, name: small_world, k: 4, p: 0.2, seed: 42}
+    - {source: generated, seed_policy: per_run, name: small_world, k: 4, p: 0.2, seed: 42}
     - {source: generated, seed_policy: fixed, name: complete}
 
   # Replace the entries with those from rfl tune, and keep the
