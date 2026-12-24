@@ -54,6 +54,18 @@ coalition-biased sampling, compatibility-cache refresh semantics, and
 mixing-mechanism (epsilon or MH) pairwise update as their Sim/Dis
 counterpart -- orientation is the only thing that differs.
 
+Controls with random partners
+---------------------------------
+
+``random_sacoal`` and ``random_sacowal`` run SACoaL and SACowaL with every
+neighbor in the coalition, so the partner is drawn uniformly at random. The
+initial training, the first exchange of models, and the similarity computations
+stay, so the only difference is that partners are not chosen. Comparing SACoaL
+with ``random_sacoal`` shows the effect of choosing partners, and comparing
+``random_sacoal`` with ``acol`` shows the effect of the initial training. Their
+parameters are ``consensus_iterations``, ``bootstrap_epochs``, and, for
+``random_sacoal``, ``consensus_step_warmup_iterations``.
+
 Starting weights
 --------------------
 

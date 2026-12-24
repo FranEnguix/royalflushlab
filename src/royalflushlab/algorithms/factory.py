@@ -35,4 +35,6 @@ ALGORITHM_CLASSES: dict[str, type] = {
     "dis_sacowal_kappa": SacowalKappaAlgorithm,
     "sim_sacowal_tau": SacowalTauAlgorithm,
     "dis_sacowal_tau": SacowalTauAlgorithm,
+    "random_sacoal": SacoalKappaAlgorithm,
+    "random_sacowal": SacowalKappaAlgorithm,
 }
