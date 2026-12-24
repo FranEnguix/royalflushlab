@@ -28,6 +28,7 @@ from royalflushlab.artifacts import computer_metrics as computer_metrics_artifac
 from royalflushlab.artifacts import confusion_matrices as confusion_matrices_artifacts
 from royalflushlab.artifacts import data_partition as data_partition_artifacts
 from royalflushlab.artifacts import global_metrics as global_metrics_artifacts
+from royalflushlab.artifacts import model_distance as model_distance_artifacts
 from royalflushlab.artifacts import neighbors as neighbors_artifacts
 from royalflushlab.artifacts import resource_metrics as resource_metrics_artifacts
 from royalflushlab.artifacts import run_summary as run_summary_artifacts
@@ -322,6 +323,7 @@ def execute_run(
     agent_metric_rows: list[dict[str, Any]] = []
     global_metric_rows: list[dict[str, Any]] = []
     confusion_rows: list[dict[str, Any]] = []
+    model_distance_rows: list[dict[str, Any]] = []
     message_rows: list[dict[str, Any]] = []
     coalition_rows: list[dict[str, Any]] = []
 
@@ -519,6 +521,18 @@ def execute_run(
                         matrix=t_result.confusion_matrix,
                     )
                 )
+
+        if len(owner_ids) > 1:
+            model_distance_rows.append(
+                {
+                    "run_id": run_id,
+                    "checkpoint_id": checkpoint_id,
+                    "num_models": len(owner_ids),
+                    "relative_distance": model_distance_artifacts.relative_model_distance(
+                        [models[owner_id] for owner_id in owner_ids]
+                    ),
+                }
+            )
 
         aggregation = aggregation_kind_for_algorithm(experiment.algorithm.name)
         if aggregation in ("centralized_model", "server_model"):
@@ -934,6 +948,10 @@ def execute_run(
         confusion_matrices_artifacts.write_confusion_matrices_csv(
             common_dir / "confusion_matrices.csv", confusion_rows
         )
+        if model_distance_rows:
+            model_distance_artifacts.write_model_distance_csv(
+                common_dir / "model_distance.csv", model_distance_rows
+            )
         if graph is not None:
             neighbors_artifacts.write_neighbors_csv(
                 common_dir / "neighbors.csv",

@@ -105,6 +105,12 @@ Per-run files (``run_seed{seed}/common/``)
    ``split`` is ``test``, ``validation`` (an agent's own partition), or, for
    agent-owned models, ``validation_pooled`` (every agent's validation data).
 
+``model_distance.csv`` (algorithms with one model per agent only)
+   One row per evaluation. ``relative_distance`` is the root mean square
+   distance of the agents' models to their average, divided by the norm of
+   that average. It covers trained weights only, and 0 means that every agent
+   has the same model.
+
 ``computer_metrics.csv``
    One row per run: wall-clock duration, energy (CPU/GPU/RAM/total), and
    carbon-equivalent emissions, with a ``tracking_status``
