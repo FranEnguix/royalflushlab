@@ -16,10 +16,9 @@ SACOWAL_KAPPA = {"sim_sacowal_kappa", "dis_sacowal_kappa"}
 SACOWAL_TAU = {"sim_sacowal_tau", "dis_sacowal_tau"}
 SACOAL_FAMILY = SACOAL_KAPPA | SACOAL_TAU
 SACOWAL_FAMILY = SACOWAL_KAPPA | SACOWAL_TAU
-RANDOM_CONTROLS = {"random_sacoal", "random_sacowal"}
-COALITION_FAMILY = SACOAL_FAMILY | SACOWAL_FAMILY | RANDOM_CONTROLS
+COALITION_FAMILY = SACOAL_FAMILY | SACOWAL_FAMILY
 
-ALL_ALGORITHMS = {
+ALL_SIXTEEN = {
     "local",
     "centralized",
     "fedavg",
@@ -31,8 +30,8 @@ ALL_ALGORITHMS = {
 } | COALITION_FAMILY
 
 
-def test_every_algorithm_is_registered() -> None:
-    assert set(ALGORITHM_REGISTRY) == ALL_ALGORITHMS
+def test_all_sixteen_algorithms_registered() -> None:
+    assert set(ALGORITHM_REGISTRY) == ALL_SIXTEEN
 
 
 @pytest.mark.parametrize("key", ["local", "centralized"])

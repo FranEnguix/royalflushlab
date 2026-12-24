@@ -53,7 +53,7 @@ def test_init_force_overwrites(tmp_path: Path) -> None:
 
 def test_expand_authoritative_template_produces_every_combination(tmp_path: Path) -> None:
     # 2 workloads (dry_bean+mlp, fashion_mnist+cnn_small) x 3 data
-    # distributions (iid, dirichlet 0.1, dirichlet 0.5) x 18 algorithms.
+    # distributions (iid, dirichlet 0.1, dirichlet 0.5) x 16 algorithms.
     grid_path = tmp_path / "experiment_grid.yml"
     runner.invoke(app, ["init", "--output", str(grid_path)])
     queue_dir = tmp_path / "queue"
@@ -62,7 +62,7 @@ def test_expand_authoritative_template_produces_every_combination(tmp_path: Path
     assert result.exit_code == 0, result.output
 
     files = sorted(queue_dir.glob("*.yml"))
-    assert len(files) == 108
+    assert len(files) == 96
     assert "Warning" not in result.output
 
     algorithms_seen = set()
@@ -114,8 +114,6 @@ def test_expand_authoritative_template_produces_every_combination(tmp_path: Path
         "dis_sacowal_kappa",
         "sim_sacowal_tau",
         "dis_sacowal_tau",
-        "random_sacoal",
-        "random_sacowal",
     }
     assert datasets_seen == {"dry_bean", "fashion_mnist"}
 

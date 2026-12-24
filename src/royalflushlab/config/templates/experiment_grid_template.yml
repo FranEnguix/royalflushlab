@@ -108,8 +108,7 @@ grid:
     message_count: 10000
 
   # This dimension applies only to col, cowl, acol, acowl, sim_sacoal_*,
-  # dis_sacoal_*, sim_sacowal_*, dis_sacowal_*, random_sacoal, and
-  # random_sacowal. Topology-free algorithms
+  # dis_sacoal_*, sim_sacowal_*, and dis_sacowal_*. Topology-free algorithms
   # are expanded once without this field.
   # fixed reuses one generated topology across repeated runs. Use per_run only
   # when topology variation is intentional. A custom topology is written as:
@@ -250,16 +249,3 @@ grid:
         similarity_function: cosine
         intra_coalition_probability: 0.8
         tau: 0.7
-
-    # Controls: SACoaL and SACowaL with the same initial training but a random
-    # partner. They show whether a gain comes from choosing partners.
-    - name: random_sacoal
-      params:
-        consensus_iterations: "2 * num_edges"
-        consensus_step_warmup_iterations: "num_agents * 5"
-        bootstrap_epochs: 1
-
-    - name: random_sacowal
-      params:
-        consensus_iterations: "2 * num_edges"
-        bootstrap_epochs: 1

@@ -58,7 +58,6 @@ EPSILON_FAMILY = {
     "dis_sacoal_kappa",
     "sim_sacoal_tau",
     "dis_sacoal_tau",
-    "random_sacoal",
 }
 MH_FAMILY = {
     "cowl",
@@ -67,7 +66,6 @@ MH_FAMILY = {
     "dis_sacowal_kappa",
     "sim_sacowal_tau",
     "dis_sacowal_tau",
-    "random_sacowal",
 }
 COALITION_FAMILY = {
     "sim_sacoal_kappa",
@@ -78,16 +76,7 @@ COALITION_FAMILY = {
     "dis_sacowal_kappa",
     "sim_sacowal_tau",
     "dis_sacowal_tau",
-    "random_sacoal",
-    "random_sacowal",
 }
-RANDOM_PARTNER_PARAMS = {
-    "similarity_function": "cosine",
-    "intra_coalition_probability": 1.0,
-    "kappa": 1.0,
-}
-"""Puts every neighbor in the coalition, so partners are drawn uniformly. The
-similarity is still computed, so that the controls do the same work."""
 
 
 def _now() -> str:
@@ -155,8 +144,6 @@ def _build_algorithm(
             **common,
         )
     if algo_name in COALITION_FAMILY:
-        if algo_name.startswith("random_"):
-            params = {**params, **RANDOM_PARTNER_PARAMS}
         kwargs: dict[str, Any] = {
             "agent_ids": agent_ids,
             "graph": graph,
@@ -171,7 +158,7 @@ def _build_algorithm(
         }
         if algo_name in EPSILON_FAMILY:
             kwargs["consensus_step_warmup_iterations"] = params["consensus_step_warmup_iterations"]
-        if "kappa" in params:
+        if algo_name.endswith("kappa"):
             kwargs["kappa"] = params["kappa"]
         else:
             kwargs["tau"] = params["tau"]

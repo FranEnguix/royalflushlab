@@ -49,7 +49,7 @@ def _write_neighbors(run_dir: Path, rows: list[tuple[str, str]]) -> None:
 
 def _assert_one_color_per_algorithm(figure: go.Figure, attribute: str) -> None:
     colors = {t.name: getattr(t, attribute).color for t in figure.data if t.name}
-    assert len(colors) == len(ALL_ALGORITHMS) == 18
+    assert len(colors) == len(ALL_ALGORITHMS) == 16
     assert None not in colors.values()
     assert len(set(colors.values())) == len(ALL_ALGORITHMS)
 
@@ -163,7 +163,7 @@ def test_trajectory_plots_give_every_algorithm_its_own_color(
 
     _assert_one_color_per_algorithm(figures[0], "line")
     band_colors = {t.fillcolor for t in figures[0].data if t.fill == "toself"}
-    assert len(band_colors) == 18
+    assert len(band_colors) == 16
     # A gap between legend groups pushes the last algorithms out of the image.
     assert figures[0].layout.legend.tracegroupgap == 0
 

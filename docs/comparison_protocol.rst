@@ -108,7 +108,7 @@ Questions and planned comparisons
 ------------------------------------
 
 Three pairs of algorithms differ only in how models are combined, and the rows
-differ only in how partners are chosen:
+differ in how partners are chosen:
 
 .. list-table::
    :header-rows: 1
@@ -122,9 +122,6 @@ differ only in how partners are chosen:
    * - One random neighbor
      - ``acol``
      - ``acowl``
-   * - One random neighbor, after the initial training
-     - ``random_sacoal``
-     - ``random_sacowal``
    * - Chosen by model similarity
      - ``*_sacoal_*``
      - ``*_sacowal_*``
@@ -135,12 +132,11 @@ differ only in how partners are chosen:
 - ``consensus_rule``: ``cowl`` against ``col``, ``acowl`` against ``acol``, and
   SACowaL against SACoaL with the same partner rule.
 - ``partner_choice``: SACoaL and SACowaL against the asynchronous algorithm of
-  their family, and against their control with random partners.
-- ``initial_training``: the controls against ``acol`` and ``acowl``.
+  their family, which draws partners at random.
 
-A gain over ``acol`` alone does not show that choosing partners helps, because
-SACoaL also trains once before its first round. A gain over ``random_sacoal``
-does. ``by_budget/training_examples/partners/`` shows whether the chosen partners
+SACoaL and SACowaL train once and exchange models before their first round. That
+step is part of the algorithm, and its training and messages count toward every
+budget, so the comparison with ``acol`` and ``acowl`` is fair. ``by_budget/training_examples/partners/`` shows whether the chosen partners
 have more similar labels than the other neighbors.
 
 Groups of similar agents
@@ -213,7 +209,7 @@ under ``training``:
        lr: [0.0003, 0.001, 0.003, 0.01, 0.03]
        params: {mu: [0.01, 0.1, 1.0]}
      # ... the other algorithms, SACoaL and SACowaL with the rule chosen in
-     # step 1, and the two controls with the same bootstrap_epochs
+     # step 1
 
 ``rfl tune --project NAME`` refuses a project where the algorithms tried
 different learning rates. It warns when the best one is at the end of the list,
@@ -235,8 +231,7 @@ final grid, one grid per dataset. The grids can share a project name. Then run:
      --selection selection/selection.json --tuning tuning/tuning.json
 
 It stops if a seed was already used for choosing, if SACoaL or SACowaL was not run
-with the chosen partner rule, if a control had other initial training, or if an
-algorithm was not run as tuned. SACoaL and SACowaL with the chosen rule are the
+with the chosen partner rule, or if an algorithm was not run as tuned. SACoaL and SACowaL with the chosen rule are the
 references of the paired comparisons (see :doc:`analysis`).
 
 Decide which budget, metric, and measure is the main result before looking at the

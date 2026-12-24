@@ -112,10 +112,9 @@ Planned comparisons
 
 ``by_budget/{budget}/planned/`` tests the pairs of algorithms that answer the
 study's questions: whether consensus weighted is better than consensus learning,
-whether choosing partners helps, and what the initial training does alone
-(``royalflushlab.analysis.planned``). It covers macro F1 and worst agent F1, with a
-table and a plot per question and one CSV. The Holm correction is over the pairs
-of one question. No option is needed.
+and whether choosing partners helps (``royalflushlab.analysis.planned``). It
+covers macro F1 and worst agent F1, with a table and a plot per question and one
+CSV. The Holm correction is over the pairs of one question. No option is needed.
 
 For the ``training_examples`` budget, the same tests are repeated at 25% and 50%
 of it. Each share uses the nearest evaluation, and is left out when none is

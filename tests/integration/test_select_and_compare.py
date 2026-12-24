@@ -30,7 +30,7 @@ PARAMS = {
 SIM = ("sim_sacoal_kappa", "sim_sacowal_kappa")
 DIS = ("dis_sacoal_kappa", "dis_sacowal_kappa")
 VARIANTS = (*SIM, *DIS)
-CONTROLS = ("random_sacoal", "random_sacowal")
+ASYNCHRONOUS = ("acol", "acowl")
 TOPOLOGY_FREE = ("local", "centralized", "fedavg")
 WORKLOAD = "dry_bean__mlp4"
 SELECTION_SEEDS = [101, 102]
@@ -40,10 +40,10 @@ def _algorithm(name: str, *, kappa: float, lr: float | None) -> dict[str, Any]:
     algorithm: dict[str, Any] = {"name": name}
     if name not in TOPOLOGY_FREE:
         params = {**PARAMS, "kappa": kappa}
-        if name in CONTROLS:
+        if name in ASYNCHRONOUS:
             shared = ("consensus_iterations", "consensus_step_warmup_iterations")
-            params = {k: PARAMS[k] for k in (*shared, "bootstrap_epochs")}
-        if "sacowal" in name:
+            params = {key: PARAMS[key] for key in shared}
+        if name == "acowl" or "sacowal" in name:
             del params["consensus_step_warmup_iterations"]
         algorithm["params"] = params
     if lr is not None:
@@ -170,7 +170,7 @@ def test_final_comparison_uses_only_the_chosen_partner_rule(
     _scramble(selection_root, split="validation_pooled", best="/dis_")
     assert _select(selection_root).exit_code == 0
     final_root = tmp_path / "final"
-    for name in (*VARIANTS, *CONTROLS, "local", "fedavg"):
+    for name in (*VARIANTS, *ASYNCHRONOUS, "local", "fedavg"):
         _run(final_root, name, [1, 2, 3])
 
     result = _analyze(final_root, selection_root)
@@ -180,7 +180,7 @@ def test_final_comparison_uses_only_the_chosen_partner_rule(
     (csv_path,) = (budget_dir / "paired").glob("*__paired.csv")
     frame = pd.read_csv(csv_path)
     assert set(frame["reference"]) == set(DIS)
-    assert set(frame["other"]) == {"dis_sacowal_kappa", *CONTROLS, "local", "fedavg"}
+    assert set(frame["other"]) == {"dis_sacowal_kappa", *ASYNCHRONOUS, "local", "fedavg"}
     assert set(frame["n_seeds"]) == {3}
     assert len(list((budget_dir / "paired").glob("*.png"))) == 9
     assert set(frame["measure"]) == {"at_budget", "interval_mean"}
@@ -425,7 +425,7 @@ def test_planned_outputs_of_a_final_comparison(tmp_path: Path) -> None:
     seeds = [1, 2, 3]
     # Long enough for coalitions to form and for a score at each share of the budget.
     budgets = {**TINY_BUDGETS, "training_examples": 1500}
-    for name in (*DIS, *CONTROLS):
+    for name in (*DIS, *ASYNCHRONOUS):
         _run(tmp_path, name, seeds, budgets=budgets)
     result = _cli(
         "analyze", "--project", "analyzetest", "--output-root", tmp_path,
@@ -440,8 +440,9 @@ def test_planned_outputs_of_a_final_comparison(tmp_path: Path) -> None:
     full = planned[(planned["fraction"] == 1.0) & (planned["metric_name"] == "f1_macro")]
     assert set(zip(full["question"], full["first"], full["second"], strict=True)) == {
         ("consensus_rule", "dis_sacowal_kappa", "dis_sacoal_kappa"),
-        ("partner_choice", "dis_sacoal_kappa", "random_sacoal"),
-        ("partner_choice", "dis_sacowal_kappa", "random_sacowal"),
+        ("consensus_rule", "acowl", "acol"),
+        ("partner_choice", "dis_sacoal_kappa", "acol"),
+        ("partner_choice", "dis_sacowal_kappa", "acowl"),
     }
     row = full.set_index(["first", "second"]).loc[("dis_sacowal_kappa", "dis_sacoal_kappa")]
     expected = [
@@ -451,29 +452,8 @@ def test_planned_outputs_of_a_final_comparison(tmp_path: Path) -> None:
     ]
     assert row["mean_difference"] == pytest.approx(sum(expected) / 3)
     (partners_csv,) = (budget_dir / "partners").glob("*__partner_labels.csv")
-    # The controls have every neighbor in the coalition, so there is nothing to compare.
     assert set(pd.read_csv(partners_csv)["algorithm"]) == set(DIS)
     for kind in ("planned", "partners", "progress"):
         for path in (*(budget_dir / kind).glob("*.png"), *(budget_dir / kind).glob("*.tex")):
             assert path.stat().st_size > 0
     assert list((budget_dir / "progress").glob("*__f1_macro_by_progress.tex"))
-
-
-def test_control_needs_the_initial_training_of_the_chosen_rule(
-    selection_root: Path, tmp_path: Path
-) -> None:
-    assert _select(selection_root).exit_code == 0
-    chosen = json.loads((selection_root / "selection" / "selection.json").read_text())
-    names = [a["name"] for a in chosen["chosen"][WORKLOAD].values()]
-    final_root = tmp_path / "final"
-    for name in (*names, "random_sacoal"):
-        _run(final_root, name, [1, 2])
-    (path,) = final_root.glob("analyzetest/random_sacoal/*/*/*/experiment.yml")
-    raw = yaml.safe_load(path.read_text())
-    raw["algorithm"]["params"]["bootstrap_epochs"] = 2
-    path.write_text(yaml.safe_dump(raw))
-
-    result = _analyze(final_root, selection_root)
-
-    assert result.exit_code == 1
-    assert "same initial training" in result.output

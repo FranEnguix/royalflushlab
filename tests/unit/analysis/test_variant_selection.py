@@ -76,14 +76,12 @@ def test_each_workload_keeps_its_partner_rule_in_both_families() -> None:
         "dis_sacoal_tau",
         "dis_sacowal_tau",
         "fedavg",
-        "random_sacoal",
         "sim_sacoal_kappa",
         "sim_sacowal_kappa",
     ]
     selection = _selection()
     assert comparison_members(selection, "dry_bean__mlp4", present) == (
         "fedavg",
-        "random_sacoal",
         "sim_sacoal_kappa",
         "sim_sacowal_kappa",
     )
@@ -91,7 +89,6 @@ def test_each_workload_keeps_its_partner_rule_in_both_families() -> None:
         "dis_sacoal_tau",
         "dis_sacowal_tau",
         "fedavg",
-        "random_sacoal",
     )
     with pytest.raises(SelectionError, match="made no choice"):
         comparison_members(selection, "mnist__mlp4", present)

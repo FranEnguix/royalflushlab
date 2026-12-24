@@ -243,25 +243,6 @@ ALGORITHM_REGISTRY: dict[str, AlgorithmInfo] = {
             "tau",
         ),
     ),
-    # Controls: the same drivers with every neighbor in the coalition, so the
-    # partner is drawn at random while the initial training stays.
-    "random_sacoal": AlgorithmInfo(
-        key="random_sacoal",
-        round_kind="local",
-        requires_topology=True,
-        required_params=(
-            "consensus_iterations",
-            "consensus_step_warmup_iterations",
-            "bootstrap_epochs",
-        ),
-        has_consensus_step_warmup=True,
-    ),
-    "random_sacowal": AlgorithmInfo(
-        key="random_sacowal",
-        round_kind="local",
-        requires_topology=True,
-        required_params=("consensus_iterations", "bootstrap_epochs"),
-    ),
 }
 
 
@@ -318,8 +299,6 @@ ALGORITHM_DISPLAY_NAMES: dict[str, str] = {
     "dis_sacowal_kappa": "Dis-SACowaL-κ",
     "sim_sacowal_tau": "Sim-SACowaL-τ",
     "dis_sacowal_tau": "Dis-SACowaL-τ",
-    "random_sacoal": "Random-SACoaL",
-    "random_sacowal": "Random-SACowaL",
 }
 
 
@@ -338,7 +317,6 @@ ALGORITHM_FAMILIES: dict[str, tuple[str, ...]] = {
         "dis_sacoal_kappa",
         "sim_sacoal_tau",
         "dis_sacoal_tau",
-        "random_sacoal",
     ),
     "cowl_family": (
         "cowl",
@@ -347,7 +325,6 @@ ALGORITHM_FAMILIES: dict[str, tuple[str, ...]] = {
         "dis_sacowal_kappa",
         "sim_sacowal_tau",
         "dis_sacowal_tau",
-        "random_sacowal",
     ),
     "sacoal": ("sim_sacoal_kappa", "dis_sacoal_kappa", "sim_sacoal_tau", "dis_sacoal_tau"),
     "sacowal": ("sim_sacowal_kappa", "dis_sacowal_kappa", "sim_sacowal_tau", "dis_sacowal_tau"),
@@ -358,14 +335,12 @@ ALGORITHM_FAMILIES: dict[str, tuple[str, ...]] = {
         "dis_sacoal_kappa",
         "sim_sacoal_tau",
         "dis_sacoal_tau",
-        "random_sacoal",
         "cowl",
         "acowl",
         "sim_sacowal_kappa",
         "dis_sacowal_kappa",
         "sim_sacowal_tau",
         "dis_sacowal_tau",
-        "random_sacowal",
     ),
     "sim_vs_dis_sacoal_kappa": ("sim_sacoal_kappa", "dis_sacoal_kappa"),
     "sim_vs_dis_sacoal_tau": ("sim_sacoal_tau", "dis_sacoal_tau"),
@@ -390,7 +365,6 @@ ALGORITHM_FAMILIES: dict[str, tuple[str, ...]] = {
         "dis_sacoal_kappa",
         "sim_sacoal_tau",
         "dis_sacoal_tau",
-        "random_sacoal",
     ),
     "cowl_family_with_baseline": (
         "fedavg",
@@ -400,18 +374,17 @@ ALGORITHM_FAMILIES: dict[str, tuple[str, ...]] = {
         "dis_sacowal_kappa",
         "sim_sacowal_tau",
         "dis_sacowal_tau",
-        "random_sacowal",
     ),
 }
 """Groups of algorithms for smaller, easier-to-read comparison plots than a
-full inter-family plot. ``baselines``/``centralized_fl``/
+full 16-line inter-family plot. ``baselines``/``centralized_fl``/
 ``col_family``/``cowl_family`` are the design doc's "Intra-family
 comparison" level, each family's own auto-scaled axis with far fewer
 overlapping lines. ``col_vs_cowl`` is a *cross*-family comparison: both
 mixing-mechanism families together (epsilon-consensus vs.
 Metropolis-Hastings-weighted), still excluding the baselines/centralized-FL
 algorithms, so the two mechanisms can be compared directly against each
-other without the visual density of a plot with every algorithm.
+other without the full 16-algorithm plot's visual density.
 
 ``sim_vs_dis_*`` isolate exactly the orientation parameter ``eta``: each pair
 holds the mixing mechanism and selection rule fixed and varies only

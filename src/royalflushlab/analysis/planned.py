@@ -6,9 +6,7 @@ own Holm correction:
 - ``consensus_rule``: consensus weighted against consensus learning, for each
   way of choosing partners.
 - ``partner_choice``: each coalition variant against the asynchronous algorithm
-  of its family, and against its control with random partners.
-- ``initial_training``: each control against the asynchronous algorithm, which
-  has no initial training.
+  of its family, which draws partners at random.
 
 Differences are paired by seed. For the training budget, they are also taken at
 25% and 50% of it, to show whether the ranking had settled.
@@ -41,8 +39,7 @@ from royalflushlab.registries.algorithms import ALGORITHM_FAMILIES, display_name
 PLANNED_METRICS: tuple[str, ...] = ("f1_macro", "worst_agent_f1_macro")
 QUESTIONS: dict[str, str] = {
     "consensus_rule": "consensus weighted against consensus learning",
-    "partner_choice": "choosing partners by model similarity",
-    "initial_training": "the initial training alone, with random partners",
+    "partner_choice": "partners chosen by model similarity against random partners",
 }
 FULL_BUDGET = 1.0
 POINT_COLORS = ("#E69F00", "#56B4E9", "#0072B2")
@@ -82,12 +79,10 @@ def planned_pairs(present: Iterable[str]) -> dict[str, list[tuple[str, str]]]:
             *((weighted, learning) for learning, weighted in weighted_of.items()),
         ],
         "partner_choice": [
-            (variant, other)
+            (variant, asynchronous)
             for family, asynchronous in (("sacoal", "acol"), ("sacowal", "acowl"))
             for variant in ALGORITHM_FAMILIES[family]
-            for other in (asynchronous, f"random_{family}")
         ],
-        "initial_training": [("random_sacoal", "acol"), ("random_sacowal", "acowl")],
     }
     available = set(present)
     return {

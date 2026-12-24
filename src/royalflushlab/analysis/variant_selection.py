@@ -42,8 +42,6 @@ COALITION_FAMILIES: tuple[str, ...] = ("sacoal", "sacowal")
 COALITION_VARIANTS: tuple[str, ...] = tuple(
     name for family in COALITION_FAMILIES for name in ALGORITHM_FAMILIES[family]
 )
-RANDOM_CONTROLS: dict[str, str] = {f"random_{family}": family for family in COALITION_FAMILIES}
-"""Control with random partners -> its family."""
 SELECTION_RULE = (
     "highest mean validation score when the budget was reached, cells weighted equally (and, for "
     "a partner rule, both families); "
@@ -427,7 +425,7 @@ def comparison_members(
 def _check_chosen_variants(
     workload: str, chosen: dict[str, dict[str, Any]], run: list[dict[str, Any]]
 ) -> None:
-    for family, variant in chosen.items():
+    for variant in chosen.values():
         name = variant["name"]
         found = [a for a in run if a["name"] == name]
         if not found:
@@ -438,16 +436,6 @@ def _check_chosen_variants(
                 f"'{workload}': '{name}' was run with parameters other than the chosen ones: "
                 f"{variant.get('params', {})}."
             )
-        epochs = variant["params"]["bootstrap_epochs"]
-        for control in run:
-            if (
-                RANDOM_CONTROLS.get(control["name"]) == family
-                and control["params"]["bootstrap_epochs"] != epochs
-            ):
-                raise SelectionError(
-                    f"'{workload}': '{control['name']}' needs the same initial training as "
-                    f"'{name}' (bootstrap_epochs: {epochs})."
-                )
 
 
 def _without_lr(algorithm: dict[str, Any]) -> dict[str, Any]:

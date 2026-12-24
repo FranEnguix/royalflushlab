@@ -80,7 +80,6 @@ exist in code.
 | `sim_sacoal_tau` / `dis_sacoal_tau` | `algorithms/sacoal_tau.py` | `tests/unit/algorithms/test_sacoal_tau.py` |
 | `sim_sacowal_kappa` / `dis_sacowal_kappa` | `algorithms/sacowal_kappa.py` | `tests/unit/algorithms/test_sacowal_kappa.py` |
 | `sim_sacowal_tau` / `dis_sacowal_tau` | `algorithms/sacowal_tau.py` | `tests/unit/algorithms/test_sacowal_tau.py` |
-| `random_sacoal` / `random_sacowal` | `algorithms/sacoal_kappa.py`, `algorithms/sacowal_kappa.py` | `tests/integration/test_random_partner_controls.py` |
 | Orientation score `q_{i,eta}` (Sim/Dis transform) | `algorithms/_coalition_common.py` | `tests/unit/algorithms/test_coalition_common.py` |
 | Shared algorithm interface / state transitions | `algorithms/base.py` | `tests/unit/algorithms/test_base.py` |
 | Compatibility functions (cosine/pearson/euclidean) | `algorithms/compatibility.py` | `tests/unit/algorithms/test_compatibility.py` |
