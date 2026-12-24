@@ -1,4 +1,4 @@
-"""Deterministic IID and Dirichlet agent partitioning with a minimum-samples retry.
+"""Deterministic IID, Dirichlet, and grouped agent partitioning with a minimum-samples retry.
 
 Partitioning assigns each agent a set of indices into the trainable pool,
 then carves off roughly 10% of each agent's own assignment as local
@@ -55,6 +55,46 @@ def _partition_dirichlet(
     return [np.array(sorted(idx), dtype=np.int64) for idx in agent_indices]
 
 
+def _partition_groups(
+    labels: np.ndarray,
+    num_agents: int,
+    *,
+    num_groups: int,
+    majority_share: float,
+    rng: np.random.Generator,
+) -> list[np.ndarray]:
+    """Agents of one group get the same label mix, up to rounding.
+
+    The classes are divided among the groups. ``majority_share`` of each class
+    goes to its own group and the rest is spread over the others; within a
+    group, samples are split evenly. Agents are assigned to groups at random,
+    so that a group is unrelated to the position of its agents in the topology.
+    """
+    classes = np.unique(labels)
+    if num_groups > min(num_agents, classes.size):
+        raise PartitionInfeasibleError(
+            f"num_groups={num_groups} needs at least as many agents ({num_agents}) and classes "
+            f"({classes.size})."
+        )
+    agent_groups = np.array_split(rng.permutation(num_agents), num_groups)
+    class_groups = np.array_split(rng.permutation(classes), num_groups)
+    agent_indices: list[list[int]] = [[] for _ in range(num_agents)]
+    minority_share = (1 - majority_share) / (num_groups - 1)
+    for own_group, own_classes in enumerate(class_groups):
+        shares = np.full(num_groups, minority_share)
+        shares[own_group] = majority_share
+        for class_id in own_classes:
+            class_idx = np.where(labels == class_id)[0]
+            rng.shuffle(class_idx)
+            split_points = (np.cumsum(shares) * class_idx.size).round().astype(int)[:-1]
+            for group, chunk in enumerate(np.split(class_idx, split_points)):
+                # Rotated, so that the same agents do not always get the extra samples.
+                members = rng.permutation(agent_groups[group])
+                for agent, part in zip(members, np.array_split(chunk, members.size), strict=True):
+                    agent_indices[agent].extend(part.tolist())
+    return [np.array(sorted(idx), dtype=np.int64) for idx in agent_indices]
+
+
 def partition_agents(
     labels: np.ndarray,
     *,
@@ -75,11 +115,22 @@ def partition_agents(
 
     for attempt in range(MAX_PARTITION_ATTEMPTS):
         rng = data_partition_rng(run_seed, attempt)
-        if distribution.name == "iid":
+        # One owner, such as the centralized model, holds everything either way.
+        if distribution.name == "iid" or (distribution.name == "groups" and num_agents == 1):
             raw_indices = _partition_iid(len(labels), num_agents, rng)
         elif distribution.name == "dirichlet":
             assert distribution.alpha is not None
             raw_indices = _partition_dirichlet(labels, num_agents, distribution.alpha, rng)
+        elif distribution.name == "groups":
+            assert distribution.num_groups is not None
+            assert distribution.majority_share is not None
+            raw_indices = _partition_groups(
+                labels,
+                num_agents,
+                num_groups=distribution.num_groups,
+                majority_share=distribution.majority_share,
+                rng=rng,
+            )
         else:  # pragma: no cover - schema already restricts distribution.name
             raise ValueError(f"Unknown data distribution '{distribution.name}'.")
 

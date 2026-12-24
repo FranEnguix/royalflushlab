@@ -110,6 +110,16 @@ class ConcreteExperiment:
             )
 
         num_agents = require_positive_int(mapping["num_agents"], name="num_agents", context=context)
+        distribution = DataDistributionConfig.from_dict(
+            mapping["data_distribution"], context=f"{context}.data_distribution"
+        )
+        if distribution.num_groups is not None and distribution.num_groups > num_agents:
+            from royalflushlab.config.errors import ConfigValidationError
+
+            raise ConfigValidationError(
+                f"{context}: {distribution.num_groups} groups need at least as many agents, but "
+                f"num_agents is {num_agents}."
+            )
         if topology is not None:
             topology.validate_num_agents(
                 num_agents, context=f"{context}.topology", strict=strict_topology
@@ -144,9 +154,7 @@ class ConcreteExperiment:
             project=ProjectConfig.from_dict(mapping["project"], context=f"{context}.project"),
             runtime=RuntimeConfig.from_dict(mapping["runtime"], context=f"{context}.runtime"),
             workload=workload,
-            data_distribution=DataDistributionConfig.from_dict(
-                mapping["data_distribution"], context=f"{context}.data_distribution"
-            ),
+            data_distribution=distribution,
             num_agents=num_agents,
             training=training,
             budgets=budgets,

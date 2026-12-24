@@ -61,6 +61,11 @@ Only the trainable pool is partitioned across agents, using
   contiguous chunks.
 - ``dirichlet``: a per-class Dirichlet(``alpha``) draw assigns each class's
   samples across agents; smaller ``alpha`` produces stronger label skew.
+- ``groups``: agents and classes are both divided at random into ``num_groups``
+  groups. ``majority_share`` of each class goes to the agents of its own group
+  and the rest is spread over the other groups. Agents of one group have the
+  same label mix, up to rounding. Groups do not follow the order of the agents,
+  so neighbors in a ring are not in the same group by design.
 
 Each agent then reserves ~10% of its own assigned partition as local
 validation data (used for hyperparameter tuning and best-checkpoint
