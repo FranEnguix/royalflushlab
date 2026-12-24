@@ -11,7 +11,8 @@ and ``grid``. Everything a study can sweep lives under ``grid``:
 - ``workload``: a list of atomic ``{dataset, model}`` pairs. Dataset/model
   compatibility is validated against the registries in :doc:`datasets` and
   :doc:`models`.
-- ``data_distribution``: ``{name: iid}`` or ``{name: dirichlet, alpha: ...}``.
+- ``data_distribution``: ``{name: iid}``, ``{name: dirichlet, alpha: ...}``, or
+  ``{name: groups, num_groups: ..., majority_share: ...}`` (see :doc:`datasets`).
 - ``num_agents``: the agent count.
 - ``training``: shared trainer configuration (``local_epochs``,
   ``optimizer``, ``loss``, ``lr``, ``weight_decay``, ``batch_size``), plus

@@ -36,11 +36,18 @@ from royalflushlab.analysis.statistics import (
 from royalflushlab.registries.algorithms import display_name_for_algorithm
 
 PAIRED_METRICS: tuple[str, ...] = ("f1_macro", "balanced_accuracy", "loss")
+AGENT_METRICS: tuple[str, ...] = ("worst_agent_f1_macro", "agent_f1_macro_sd", "model_distance")
 MEASURES: dict[str, str] = {
     "at_budget": "score when the budget was reached",
     "interval_mean": "learning speed: mean of every evaluation up to the budget",
 }
-LOWER_IS_BETTER = frozenset({"loss"})
+COMPARISONS: tuple[tuple[str, str], ...] = (
+    *itertools.product(MEASURES, PAIRED_METRICS),
+    *(("at_budget", metric_name) for metric_name in AGENT_METRICS),
+)
+"""(measure, metric) of every table."""
+LOWER_IS_BETTER = frozenset({"loss", "agent_f1_macro_sd"})
+NO_BETTER_DIRECTION = frozenset({"model_distance"})
 SIGNIFICANCE_LEVEL = 0.05
 MINIMUM_SEEDS = 2
 
@@ -56,7 +63,8 @@ class PairedComparison:
     ci_high: float
     rank_biserial: float
     wins: int
-    """Seeds where the reference is better, whichever direction that is."""
+    """Seeds where the reference is better, whichever direction that is. For a
+    metric without a better direction, seeds where the reference is higher."""
     ties: int
     losses: int
     p_value: float
@@ -127,6 +135,12 @@ def format_p(p: float) -> str:
     return "<0.001" if p < 0.001 else f"{p:.3f}"
 
 
+def direction_note(metric_name: str) -> str:
+    if metric_name in NO_BETTER_DIRECTION:
+        return "neither direction is better"
+    return f"{'lower' if metric_name in LOWER_IS_BETTER else 'higher'} is better"
+
+
 def seed_warning(seed_counts: list[int]) -> str:
     reachable = smallest_reachable_p(seed_counts)
     if reachable < SIGNIFICANCE_LEVEL:
@@ -145,7 +159,6 @@ def paired_table(
     budget_name: str,
     measure: str,
 ) -> str:
-    direction = "lower" if metric_name in LOWER_IS_BETTER else "higher"
     rows = [
         [
             escape(display_name_for_algorithm(c.reference)),
@@ -161,8 +174,9 @@ def paired_table(
     ]
     return build_table(
         caption=(
-            f"Paired differences by seed ({display_metric_name(metric_name)}, {direction} is "
-            f"better, global test, {MEASURES[measure]}, {budget_name} budget), {cell_label}. "
+            f"Paired differences by seed ({display_metric_name(metric_name)}, "
+            f"{direction_note(metric_name)}, global test, {MEASURES[measure]}, {budget_name} "
+            f"budget), {cell_label}. "
             "Reference minus other, with an unadjusted 95% bootstrap CI. Exact two-sided Wilcoxon "
             f"signed-rank test, Holm-adjusted over the {len(comparisons)} comparisons in this "
             f"table.{seed_warning([c.n_seeds for c in comparisons])}"
@@ -219,13 +233,18 @@ def plot_paired_differences(
             )
         )
     better = "left" if metric_name in LOWER_IS_BETTER else "right"
+    note = (
+        "right: the first is higher"
+        if metric_name in NO_BETTER_DIRECTION
+        else f"{better} favors the first"
+    )
     figure.add_vline(x=0, line_dash="dash", line_color="gray")
     figure.update_layout(
         title=(
             "Paired difference by seed, mean and 95% CI"
             f"<br><sup>{MEASURES[measure].capitalize()}</sup>"
         ),
-        xaxis_title=f"{display_metric_name(metric_name)} difference ({better} favors the first)",
+        xaxis_title=f"{display_metric_name(metric_name)} difference ({note})",
         yaxis={
             # Without the type, an empty first series makes Plotly pick a numeric axis.
             "type": "category",
@@ -242,7 +261,9 @@ def plot_paired_differences(
 
 
 def _scores(summary: RunSummary, measure: str) -> dict[str, float]:
-    return summary.test_metrics if measure == "at_budget" else summary.test_metrics_interval_mean
+    if measure == "at_budget":
+        return {**summary.test_metrics, **summary.agent_measures}
+    return summary.test_metrics_interval_mean
 
 
 def write_paired_comparisons(
@@ -259,7 +280,7 @@ def write_paired_comparisons(
     tables: list[str] = []
     plots: list[str] = []
     csv_rows: list[dict[str, object]] = []
-    for measure, metric_name in itertools.product(MEASURES, PAIRED_METRICS):
+    for measure, metric_name in COMPARISONS:
         values = {
             algorithm: {
                 s.seed: _scores(s, measure)[metric_name]

@@ -11,6 +11,7 @@ import yaml
 from royalflushlab.analysis.latex import build_table, escape
 from royalflushlab.analysis.scan import scan_project
 from royalflushlab.analysis.variant_selection import (
+    COALITION_FAMILIES,
     TUNING,
     VARIANT,
     RankedCandidate,
@@ -25,7 +26,13 @@ from royalflushlab.analysis.variant_selection import (
 from royalflushlab.registries.algorithms import display_name_for_algorithm, get_algorithm_info
 
 FILENAMES = {VARIANT: "selection.json", TUNING: "tuning.json"}
-ALGORITHM_FILE_SUFFIXES = {VARIANT: "selected_algorithm", TUNING: "tuned_algorithms"}
+ALGORITHM_FILE_SUFFIXES = {VARIANT: "selected_algorithms", TUNING: "tuned_algorithms"}
+
+
+def _rule_display_name(rule: str) -> str:
+    """``sim_kappa`` -> ``Sim-κ``."""
+    orientation, _, selection = rule.partition("_")
+    return f"{orientation.capitalize()}-{ {'kappa': 'κ', 'tau': 'τ'}[selection] }"
 
 
 def _settings(candidate: RankedCandidate) -> str:
@@ -36,7 +43,7 @@ def _settings(candidate: RankedCandidate) -> str:
 
 
 def _missing_params_comment(chosen: list[dict[str, Any]]) -> str:
-    """A reminder for the algorithms whose communication differed between networks."""
+    """A reminder for the algorithms whose communication is set by the network."""
     names = [
         algorithm["name"]
         for algorithm in chosen
@@ -47,17 +54,21 @@ def _missing_params_comment(chosen: list[dict[str, Any]]) -> str:
         return ""
     return (
         f"# Add consensus_iterations (and consensus_step_warmup_iterations, if used) to: "
-        f"{', '.join(names)}.\n# They differed between networks. Copy the expressions from the "
-        "grid of this project.\n"
+        f"{', '.join(names)}.\n# They set the amount of communication and are not chosen. Copy "
+        "the expressions from the\n# grid of this project.\n"
     )
 
 
 def _ranking_table(selection: Selection, workload: str) -> str:
+    is_rule = selection.kind == VARIANT
+    display = _rule_display_name if is_rule else display_name_for_algorithm
+    families = COALITION_FAMILIES if is_rule else ()
     rows = [
         [
-            escape(display_name_for_algorithm(c.algorithm["name"])),
+            escape(display(c.algorithm["name"])),
             escape(_settings(c)),
             f"{c.mean_value:.4f}",
+            *(f"{c.mean_by_family[family]:.4f}" for family in families),
             f"{c.mean_rank:.2f}",
             str(c.n_blocks),
         ]
@@ -72,9 +83,33 @@ def _ranking_table(selection: Selection, workload: str) -> str:
             f"{first} chosen."
         ),
         label=f"tab:{selection.kind}-ranking-{workload}",
-        column_names=["Algorithm", "Settings", "Mean F1 macro", "Mean rank", "Runs"],
+        column_names=[
+            "Partner rule" if is_rule else "Algorithm",
+            "Settings",
+            "Mean F1 macro",
+            *({"sacoal": "SACoaL", "sacowal": "SACowaL"}[family] for family in families),
+            "Mean rank",
+            "Runs",
+        ],
         rows=rows,
     )
+
+
+def _report_rule(workload: str, ranking: tuple[RankedCandidate, ...]) -> None:
+    best = ranking[0]
+    by_family = ", ".join(f"{family} {mean:.4f}" for family, mean in best.mean_by_family.items())
+    typer.echo(
+        f"{workload}: {_rule_display_name(best.algorithm['name'])} ({_settings(best)}), mean F1 "
+        f"{best.mean_value:.4f} ({by_family}), best of {len(ranking)}"
+    )
+    for family, mean in best.mean_by_family.items():
+        own_best = max(ranking, key=lambda c, family=family: c.mean_by_family[family])  # type: ignore[misc]
+        cost = own_best.mean_by_family[family] - mean
+        if cost > 0:
+            typer.echo(
+                f"  {family} alone would do {cost:.4f} better with "
+                f"{_rule_display_name(own_best.algorithm['name'])} ({_settings(own_best)})."
+            )
 
 
 def run_choice(
@@ -109,16 +144,15 @@ def run_choice(
         for ranking in groups.values():
             best = ranking[0]
             name = best.algorithm["name"]
+            if kind == VARIANT:
+                _report_rule(workload, ranking)
+                continue
             typer.echo(
                 f"{workload}: {name} ({_settings(best) or 'no settings'}), mean F1 "
                 f"{best.mean_value:.4f}, best of {len(ranking)}"
             )
             rates = rates_by_workload[workload][name]
-            if (
-                kind == TUNING
-                and len(rates) > 1
-                and best.algorithm.get("lr") in rates[:: len(rates) - 1]
-            ):
+            if len(rates) > 1 and best.algorithm.get("lr") in rates[:: len(rates) - 1]:
                 typer.echo(
                     f"Warning: {workload}: the best learning rate for {name} "
                     f"({best.algorithm['lr']}) is at the end of the list {list(rates)}. "

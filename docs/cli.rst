@@ -102,7 +102,7 @@ LaTeX tables and plots plus ``analysis_manifest.json`` under
 (default ``123``) seeds the deterministic bootstrap resampling.
 ``--reference`` adds paired comparisons between that algorithm and every other
 one. ``--selection`` takes the ``selection.json`` written by ``rfl select`` and
-uses the chosen variant as reference. ``--tuning`` takes the ``tuning.json``
+uses SACoaL and SACowaL with the chosen partner rule as references. ``--tuning`` takes the ``tuning.json``
 written by ``rfl tune`` and requires every algorithm to be run as tuned (see
 :doc:`comparison_protocol`).
 

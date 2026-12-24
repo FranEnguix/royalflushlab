@@ -6,7 +6,7 @@ parameters are the intended variable (design doc, "Comparison cell"). This
 is deliberately the *inter-family* cell: `local`/`centralized`/`fedavg`/
 `fedprox` carry no topology at all, while `col`/`cowl`/`acol`/`acowl`/
 `sim_sacoal_*`/`dis_sacoal_*`/`sim_sacowal_*`/`dis_sacowal_*` do, and the
-design doc's own template groups all sixteen algorithms into a single
+design doc's own template groups every algorithm into a single
 comparison ("Inter-family comparison"). A missing topology therefore
 does not, by itself, put an algorithm in a different cell from one that has a
 topology. Algorithms that use different topologies are never in the same cell:
@@ -24,6 +24,8 @@ from royalflushlab.analysis.scan import ExperimentRecord
 from royalflushlab.config.schemas.experiment import ConcreteExperiment
 from royalflushlab.config.schemas.topology import TopologyConfig
 from royalflushlab.config.schemas.training import SHARED_INITIAL_WEIGHTS
+
+GROUPS_PREFIX = "groups_"
 
 
 class ComparisonCellError(ValueError):
@@ -99,6 +101,8 @@ def distribution_label(record: ExperimentRecord) -> str:
     distribution = record.experiment.data_distribution
     if distribution.alpha is not None:
         return f"{distribution.name}_{distribution.alpha}"
+    if distribution.num_groups is not None:
+        return f"{distribution.name}_{distribution.num_groups}_{distribution.majority_share}"
     return distribution.name
 
 
@@ -106,9 +110,11 @@ def heterogeneity_sort_key(distribution_label: str) -> tuple[int, float]:
     """Orders distribution labels from least to most heterogeneous: IID
     first, then Dirichlet by descending ``alpha`` (a smaller ``alpha`` is a
     *more* heterogeneous split), e.g. ``iid -> dirichlet_0.5 -> dirichlet_0.3
-    -> dirichlet_0.1``."""
+    -> dirichlet_0.1``. Groups of similar agents come last."""
     if distribution_label == "iid":
         return (0, 0.0)
+    if distribution_label.startswith(GROUPS_PREFIX):
+        return (2, 0.0)
     _, _, alpha = distribution_label.partition("_")
     return (1, -float(alpha))
 
@@ -117,8 +123,15 @@ def distribution_display_name(distribution_label: str) -> str:
     """Human-readable distribution label for plot/table headers."""
     if distribution_label == "iid":
         return "IID"
+    if distribution_label.startswith(GROUPS_PREFIX):
+        _, num_groups, share = distribution_label.split("_")
+        return f"{num_groups} groups ({float(share):.0%} own classes)"
     _, _, alpha = distribution_label.partition("_")
     return f"Dirichlet (α={alpha})" if alpha else distribution_label  # noqa: RUF001
+
+
+def _has_groups(experiment: ConcreteExperiment) -> bool:
+    return experiment.data_distribution.num_groups is not None
 
 
 def study_key(record: ExperimentRecord) -> str:
@@ -126,9 +139,12 @@ def study_key(record: ExperimentRecord) -> str:
     so cells that differ only in distribution (IID vs. one or more Dirichlet
     ``alpha`` values) can still be grouped together for a cross-distribution
     summary view -- without ever averaging their per-distribution results
-    together. Every other comparison-cell dimension must still match."""
+    together. Every other comparison-cell dimension must still match. Data split
+    into groups of similar agents is a separate study, because it is made for
+    algorithms that choose partners and is not one more level of label skew."""
     experiment = record.experiment
     payload = {
+        "groups": _has_groups(experiment),
         "workload": experiment.workload.to_dict(),
         "num_agents": experiment.num_agents,
         "training": experiment.training.to_dict(),
@@ -148,6 +164,7 @@ def study_label(records: list[ExperimentRecord]) -> str:
         [
             experiment.workload.dataset.name,
             experiment.workload.model.name,
+            *(["groups"] if _has_groups(experiment) else []),
             f"n{experiment.num_agents:03d}",
             *_topology_label_of(records),
             *_initial_weights_label(experiment),

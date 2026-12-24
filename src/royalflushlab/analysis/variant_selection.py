@@ -2,16 +2,18 @@
 
 Two kinds, both made separately for each workload (dataset and model):
 
-- ``variant``: one winner among the eight SACoaL and SACowaL variants.
+- ``variant``: one partner rule (Sim or Dis, kappa or tau, and its parameters)
+  for SACoaL and SACowaL together. Both families then differ only in how models
+  are combined, so they can be compared with each other.
 - ``tuning``: the best learning rate and own parameters of every algorithm.
 
 Both are made on projects whose seeds are not reused in the final comparison,
 and never read a test metric. A candidate is an algorithm together with its
-parameters and learning rate. Its score is macro F1 on validation data when the
-budget was reached, averaged over seeds and then over comparison cells, so that
-every data distribution, topology, and number of agents counts the same. The
-highest mean wins; ties go to the lower mean rank, then to the algorithm
-identifier.
+parameters and learning rate, or a partner rule run in both families. Its score
+is macro F1 on validation data when the budget was reached, averaged over seeds
+and then over comparison cells, so that every data distribution, topology, and
+number of agents counts the same. The highest mean wins; ties go to the lower
+mean rank, then to the algorithm identifier.
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from __future__ import annotations
 import json
 import statistics
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -31,16 +33,20 @@ from royalflushlab.analysis.scan import ExperimentRecord
 from royalflushlab.evaluation.metrics import POOLED_VALIDATION_SPLIT
 from royalflushlab.registries.algorithms import ALGORITHM_FAMILIES
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 SELECTION_METRIC = "f1_macro"
 VARIANT = "variant"
 TUNING = "tuning"
-COALITION_VARIANTS: tuple[str, ...] = (
-    *ALGORITHM_FAMILIES["sacoal"],
-    *ALGORITHM_FAMILIES["sacowal"],
+PARTNER_RULE = "partner_rule"
+COALITION_FAMILIES: tuple[str, ...] = ("sacoal", "sacowal")
+COALITION_VARIANTS: tuple[str, ...] = tuple(
+    name for family in COALITION_FAMILIES for name in ALGORITHM_FAMILIES[family]
 )
+RANDOM_CONTROLS: dict[str, str] = {f"random_{family}": family for family in COALITION_FAMILIES}
+"""Control with random partners -> its family."""
 SELECTION_RULE = (
-    "highest mean validation score when the budget was reached, cells weighted equally; "
+    "highest mean validation score when the budget was reached, cells weighted equally (and, for "
+    "a partner rule, both families); "
     "ties by lower mean rank, then algorithm identifier"
 )
 
@@ -49,7 +55,7 @@ COMMUNICATION_PARAMS = frozenset({"consensus_iterations", "consensus_step_warmup
 between topologies and agent counts, and are never what is being chosen."""
 
 Block = tuple[str, int]
-"""Comparison cell key and run seed."""
+"""Comparison cell key (with the family, for a partner rule) and run seed."""
 
 
 class SelectionError(ValueError):
@@ -59,9 +65,12 @@ class SelectionError(ValueError):
 @dataclass(frozen=True)
 class RankedCandidate:
     algorithm: dict[str, Any]
+    """For a partner rule, ``name`` is the rule, such as ``sim_kappa``."""
     mean_value: float
     mean_rank: float
     n_blocks: int
+    mean_by_family: dict[str, float] = field(default_factory=dict)
+    """Partner rules only: the mean of each family, to show what sharing a rule costs it."""
 
 
 @dataclass(frozen=True)
@@ -72,10 +81,11 @@ class Selection:
     seeds: tuple[int, ...]
     rankings: dict[str, dict[str, tuple[RankedCandidate, ...]]]
     """Workload label -> group -> candidates, best first. A variant selection has
-    the single group ``variant``; a tuning has one group per algorithm."""
+    the single group ``partner_rule``; a tuning has one group per algorithm."""
 
     def chosen(self, workload: str) -> dict[str, dict[str, Any]]:
-        """Group -> chosen algorithm for one workload.
+        """Chosen algorithm for one workload, by algorithm name for a tuning and by
+        family (``sacoal``, ``sacowal``) for a variant selection.
 
         Raises:
             SelectionError: if the workload was not part of the project.
@@ -85,7 +95,25 @@ class Selection:
                 f"Project '{self.project}' made no choice for '{workload}'; it covers "
                 f"{sorted(self.rankings)}."
             )
+        if self.kind == VARIANT:
+            rule = self.rankings[workload][PARTNER_RULE][0].algorithm
+            return {
+                family: {**rule, "name": variant_name(rule["name"], family)}
+                for family in COALITION_FAMILIES
+            }
         return {group: ranking[0].algorithm for group, ranking in self.rankings[workload].items()}
+
+
+def variant_name(rule: str, family: str) -> str:
+    """``("sim_kappa", "sacoal")`` -> ``sim_sacoal_kappa``."""
+    orientation, _, selection = rule.partition("_")
+    return f"{orientation}_{family}_{selection}"
+
+
+def split_variant_name(name: str) -> tuple[str, str]:
+    """``sim_sacoal_kappa`` -> ``("sim_kappa", "sacoal")``."""
+    orientation, family, selection = name.split("_")
+    return f"{orientation}_{selection}", family
 
 
 def workload_label(record: ExperimentRecord) -> str:
@@ -222,18 +250,53 @@ def _seeds(records: list[ExperimentRecord]) -> tuple[int, ...]:
     return tuple(sorted({run.seed for record in records for run in record.runs}))
 
 
+def _rank_partner_rules(
+    records: list[ExperimentRecord], *, budget_name: str
+) -> tuple[RankedCandidate, ...]:
+    scores: dict[str, dict[Block, float]] = defaultdict(dict)
+    by_family: dict[str, dict[str, dict[Block, float]]] = defaultdict(lambda: defaultdict(dict))
+    for key, values in _scores(records, budget_name=budget_name).items():
+        algorithm = without_communication_params(json.loads(key))
+        rule, family = split_variant_name(algorithm["name"])
+        rule_key = _candidate_key({**algorithm, "name": rule})
+        for (cell, seed), value in values.items():
+            scores[rule_key][f"{family}|{cell}", seed] = value
+            by_family[rule_key][family][cell, seed] = value
+    return tuple(
+        replace(
+            candidate,
+            mean_by_family={
+                family: _mean_over_cells(values)
+                for family, values in sorted(by_family[_candidate_key(candidate.algorithm)].items())
+            },
+        )
+        for candidate in rank_candidates(dict(scores))
+    )
+
+
 def select_variant(records: list[ExperimentRecord], *, project: str, budget_name: str) -> Selection:
-    """Choose one of the eight coalition variants for each workload in ``records``."""
+    """Choose one partner rule for SACoaL and SACowaL together, for each workload.
+
+    Raises:
+        SelectionError: if a workload was not run with both families.
+    """
     members = [r for r in records if r.experiment.algorithm.name in COALITION_VARIANTS]
     if not members:
         raise SelectionError(f"Project '{project}' has no SACoaL or SACowaL experiments.")
+    for workload, group in group_by_workload(members).items():
+        families = {split_variant_name(r.experiment.algorithm.name)[1] for r in group}
+        if missing := sorted(set(COALITION_FAMILIES) - families):
+            raise SelectionError(
+                f"'{workload}' has no {missing[0]} experiments. One partner rule is chosen for "
+                "SACoaL and SACowaL together, so run the same variants of both."
+            )
     return Selection(
         kind=VARIANT,
         project=project,
         budget_name=budget_name,
         seeds=_seeds(members),
         rankings={
-            workload: {VARIANT: tuple(rank_candidates(_scores(group, budget_name=budget_name)))}
+            workload: {PARTNER_RULE: _rank_partner_rules(group, budget_name=budget_name)}
             for workload, group in group_by_workload(members).items()
         },
     )
@@ -307,6 +370,7 @@ def write_selection(path: Path, selection: Selection) -> None:
                         "mean_value": c.mean_value,
                         "mean_rank": c.mean_rank,
                         "n_blocks": c.n_blocks,
+                        "mean_by_family": c.mean_by_family,
                     }
                     for c in ranking
                 ]
@@ -356,8 +420,34 @@ def comparison_members(
     """``present`` without the coalition variants that were not chosen for ``workload``."""
     if selection is None:
         return tuple(present)
-    chosen = selection.chosen(workload)[VARIANT]["name"]
-    return tuple(name for name in present if name == chosen or name not in COALITION_VARIANTS)
+    chosen = {algorithm["name"] for algorithm in selection.chosen(workload).values()}
+    return tuple(name for name in present if name in chosen or name not in COALITION_VARIANTS)
+
+
+def _check_chosen_variants(
+    workload: str, chosen: dict[str, dict[str, Any]], run: list[dict[str, Any]]
+) -> None:
+    for family, variant in chosen.items():
+        name = variant["name"]
+        found = [a for a in run if a["name"] == name]
+        if not found:
+            raise SelectionError(f"'{workload}': '{name}' was chosen but not run.")
+        # The learning rate is chosen later, by the tuning.
+        if any(_without_lr(a) != _without_lr(variant) for a in found):
+            raise SelectionError(
+                f"'{workload}': '{name}' was run with parameters other than the chosen ones: "
+                f"{variant.get('params', {})}."
+            )
+        epochs = variant["params"]["bootstrap_epochs"]
+        for control in run:
+            if (
+                RANDOM_CONTROLS.get(control["name"]) == family
+                and control["params"]["bootstrap_epochs"] != epochs
+            ):
+                raise SelectionError(
+                    f"'{workload}': '{control['name']}' needs the same initial training as "
+                    f"'{name}' (bootstrap_epochs: {epochs})."
+                )
 
 
 def _without_lr(algorithm: dict[str, Any]) -> dict[str, Any]:
@@ -369,7 +459,7 @@ def check_final_comparison(
     records: list[ExperimentRecord], *, selection: Selection | None, tuning: Selection | None
 ) -> None:
     """Raise unless ``records`` are a fair final comparison: new seeds only, the
-    chosen variant with its frozen parameters, and every algorithm as tuned."""
+    chosen partner rule in both families, and every algorithm as tuned."""
     seeds = set(_seeds(records))
     for choice in (selection, tuning):
         if choice is not None and (reused := sorted(seeds & set(choice.seeds))):
@@ -380,16 +470,7 @@ def check_final_comparison(
     for workload, members in group_by_workload(records).items():
         run = [r.experiment.algorithm.to_dict() for r in members]
         if selection is not None:
-            variant = selection.chosen(workload)[VARIANT]
-            found = [a for a in run if a["name"] == variant["name"]]
-            if not found:
-                raise SelectionError(f"'{workload}': '{variant['name']}' was chosen but not run.")
-            # The learning rate is chosen later, by the tuning.
-            if any(_without_lr(a) != _without_lr(variant) for a in found):
-                raise SelectionError(
-                    f"'{workload}': '{variant['name']}' was run with parameters other than the "
-                    f"chosen ones: {variant.get('params', {})}."
-                )
+            _check_chosen_variants(workload, selection.chosen(workload), run)
         if tuning is not None:
             tuned = tuning.chosen(workload)
             compared = comparison_members(selection, workload, sorted({a["name"] for a in run}))

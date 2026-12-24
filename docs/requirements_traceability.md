@@ -47,7 +47,7 @@ exist in code.
 | --- | --- | --- |
 | Dry Bean adapter + stratified split | `data/dry_bean.py` | `tests/unit/data/test_dry_bean.py` |
 | MNIST / FashionMNIST / CIFAR-10 adapters | `data/mnist.py`, `data/fashion_mnist.py`, `data/cifar10.py` | `tests/unit/data/` |
-| IID / Dirichlet partitioning + min-10 retry | `data/partition.py` | `tests/unit/data/test_partition.py` |
+| IID / Dirichlet / grouped partitioning + min-10 retry | `data/partition.py` | `tests/unit/data/test_partition.py`, `tests/unit/data/test_partition_groups.py` |
 | Local validation split | `data/partition.py` | `tests/unit/data/test_partition.py` |
 | MLP / CNN / MobileNet / ResNet registry | `models/mlp.py`, `models/cnn.py`, `models/mobilenet.py`, `models/resnet.py`, `registries/models.py` | `tests/unit/models/` |
 | Optimizer/loss registry (Adam, cross-entropy) | `training/optim.py` | `tests/unit/training/` |
@@ -80,6 +80,7 @@ exist in code.
 | `sim_sacoal_tau` / `dis_sacoal_tau` | `algorithms/sacoal_tau.py` | `tests/unit/algorithms/test_sacoal_tau.py` |
 | `sim_sacowal_kappa` / `dis_sacowal_kappa` | `algorithms/sacowal_kappa.py` | `tests/unit/algorithms/test_sacowal_kappa.py` |
 | `sim_sacowal_tau` / `dis_sacowal_tau` | `algorithms/sacowal_tau.py` | `tests/unit/algorithms/test_sacowal_tau.py` |
+| `random_sacoal` / `random_sacowal` | `algorithms/sacoal_kappa.py`, `algorithms/sacowal_kappa.py` | `tests/integration/test_random_partner_controls.py` |
 | Orientation score `q_{i,eta}` (Sim/Dis transform) | `algorithms/_coalition_common.py` | `tests/unit/algorithms/test_coalition_common.py` |
 | Shared algorithm interface / state transitions | `algorithms/base.py` | `tests/unit/algorithms/test_base.py` |
 | Compatibility functions (cosine/pearson/euclidean) | `algorithms/compatibility.py` | `tests/unit/algorithms/test_compatibility.py` |

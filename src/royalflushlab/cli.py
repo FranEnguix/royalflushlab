@@ -211,7 +211,7 @@ def analyze(
     selection: Path | None = typer.Option(
         None,
         "--selection",
-        help="selection.json from 'rfl select': compares only the chosen variant, as reference.",
+        help="selection.json from 'rfl select': compares only the variants with the chosen rule.",
     ),
     tuning: Path | None = typer.Option(
         None,
@@ -255,7 +255,7 @@ def select(
     ),
     force: bool = typer.Option(False, "--force", help="Replace an existing selection."),
 ) -> None:
-    """Choose one of the SACoaL and SACowaL variants, for each dataset, from validation results."""
+    """Choose one partner rule for SACoaL and SACowaL, for each dataset, from validation results."""
     from royalflushlab.analysis.select_cmd import run_choice
     from royalflushlab.analysis.variant_selection import VARIANT
 

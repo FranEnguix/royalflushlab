@@ -35,6 +35,14 @@ Output layout:
   between each reference and the other algorithms (see
   :mod:`royalflushlab.analysis.paired`), written only with ``--selection`` or
   ``--reference``.
+- ``by_budget/{budget_name}/planned/``: the pairs of algorithms that answer the
+  study's questions (see :mod:`royalflushlab.analysis.planned`), written for
+  every pair that was run.
+- ``by_budget/training_examples/progress/``: scores and ranks at 25%, 50%, and
+  100% of the training budget.
+- ``by_budget/training_examples/partners/``: whether coalitions have more similar
+  labels than the other neighbors
+  (see :mod:`royalflushlab.analysis.partner_labels`).
 - ``by_budget/{budget_name}/network/``: how each algorithm changes with the
   topology and the number of agents (see
   :mod:`royalflushlab.analysis.network_effects`), written only if the project
@@ -58,7 +66,12 @@ import kaleido
 import typer
 
 from royalflushlab.analysis.aggregate import RunSummary, load_budget_run_summary, load_run_summary
-from royalflushlab.analysis.comparison_cell import cell_label, group_by_study, study_label
+from royalflushlab.analysis.comparison_cell import (
+    cell_label,
+    distribution_label,
+    group_by_study,
+    study_label,
+)
 from royalflushlab.analysis.energy_plots import (
     plot_energy_and_emissions,
     without_incomparable_energy,
@@ -66,6 +79,12 @@ from royalflushlab.analysis.energy_plots import (
 from royalflushlab.analysis.manifest import write_manifest
 from royalflushlab.analysis.network_effects import write_network_effects
 from royalflushlab.analysis.paired import write_paired_comparisons
+from royalflushlab.analysis.partner_labels import (
+    PartnerLabels,
+    partner_labels,
+    write_partner_labels,
+)
+from royalflushlab.analysis.planned import write_planned_comparisons, write_progress
 from royalflushlab.analysis.plots import (
     plot_coalition_evolution,
     plot_confusion_matrix_heatmap,
@@ -79,6 +98,11 @@ from royalflushlab.analysis.plots import (
     plot_robustness_to_heterogeneity,
     plot_round_duration,
     plot_worst_vs_mean_agent,
+)
+from royalflushlab.analysis.progress import (
+    PROGRESS_BUDGET,
+    PROGRESS_FRACTIONS,
+    scores_by_progress,
 )
 from royalflushlab.analysis.resource_plots import (
     plot_gpu_usage_up_to_budget,
@@ -195,9 +219,8 @@ def _comparison_scope(
     groups = dict(BUDGET_GROUPS)
     if selection is not None:
         groups["selected"] = members
-        references = tuple(
-            dict.fromkeys([selection.chosen(workload)[VARIANT]["name"], *references])
-        )
+        chosen = [algorithm["name"] for algorithm in selection.chosen(workload).values()]
+        references = tuple(dict.fromkeys([*chosen, *references]))
     for reference in references:
         if reference not in members:
             raise ConfigValidationError(
@@ -349,10 +372,6 @@ def _process_cell(
     scope: ComparisonScope,
 ) -> _CellContext:
     label = cell_label(cell_records)
-    distribution = cell_records[0].experiment.data_distribution
-    distribution_label = distribution.name
-    if distribution.alpha is not None:
-        distribution_label = f"{distribution.name}_{distribution.alpha}"
 
     record_by_algorithm: dict[str, ExperimentRecord] = {
         record.experiment.algorithm.name: record for record in cell_records
@@ -447,7 +466,7 @@ def _process_cell(
 
     return _CellContext(
         label=label,
-        distribution=distribution_label,
+        distribution=distribution_label(cell_records[0]),
         record_by_algorithm=record_by_algorithm,
     )
 
@@ -598,6 +617,19 @@ def _write_by_budget_cell_plots(
             written_tables.extend(paired_tables)
             written_plots.extend(paired_plots)
 
+        compared = {a: r for a, r in applicable.items() if a in scope.paired_members}
+        for new_tables, new_plots in _planned_outputs(
+            label,
+            compared,
+            {a: runs for a, runs in applicable_budget_runs.items() if a in compared},
+            elapsed_cutoffs=elapsed_cutoffs,
+            budget_name=budget_name,
+            budget_dir=budget_dir,
+            analysis_seed=analysis_seed,
+        ):
+            written_tables.extend(new_tables)
+            written_plots.extend(new_plots)
+
         co2_path = budget_dir / "co2eq" / f"{label}__co2eq__energy_emissions.png"
         plot_energy_and_emissions(applicable_budget_runs, output_path=co2_path)
         if co2_path.exists():
@@ -616,6 +648,75 @@ def _write_by_budget_cell_plots(
         )
         if gpu_path.exists():
             written_plots.append(str(gpu_path))
+
+
+def _planned_outputs(
+    label: str,
+    records: dict[str, ExperimentRecord],
+    budget_runs: dict[str, list[RunSummary]],
+    *,
+    elapsed_cutoffs: dict[Path, float],
+    budget_name: str,
+    budget_dir: Path,
+    analysis_seed: int,
+) -> list[tuple[list[str], list[str]]]:
+    """(table paths, plot paths) of the planned comparisons and, for the training
+    budget, of the scores at each share of it and the labels of chosen partners."""
+    if budget_name != PROGRESS_BUDGET:
+        scores = {
+            algorithm: {1.0: {s.seed: {**s.test_metrics, **s.agent_measures} for s in summaries}}
+            for algorithm, summaries in budget_runs.items()
+        }
+        return [
+            write_planned_comparisons(
+                label,
+                scores,
+                fractions=(1.0,),
+                budget_name=budget_name,
+                analysis_seed=analysis_seed,
+                output_dir=budget_dir / "planned",
+            )
+        ]
+
+    progress: dict[str, dict[float, dict[int, dict[str, float]]]] = {}
+    labels: dict[str, dict[int, PartnerLabels]] = {}
+    for algorithm, record in records.items():
+        for run in record.runs:
+            for fraction, metrics in scores_by_progress(
+                run.run_dir, algorithm_name=algorithm
+            ).items():
+                progress.setdefault(algorithm, {}).setdefault(fraction, {})[run.seed] = metrics
+            if run.run_dir in elapsed_cutoffs and (
+                found := partner_labels(run.run_dir, cutoff_seconds=elapsed_cutoffs[run.run_dir])
+            ):
+                labels.setdefault(algorithm, {})[run.seed] = found
+    if not progress:
+        return []
+    return [
+        write_planned_comparisons(
+            label,
+            progress,
+            fractions=PROGRESS_FRACTIONS,
+            budget_name=budget_name,
+            analysis_seed=analysis_seed,
+            output_dir=budget_dir / "planned",
+        ),
+        write_progress(
+            label,
+            progress,
+            fractions=PROGRESS_FRACTIONS,
+            budget_name=budget_name,
+            analysis_seed=analysis_seed,
+            output_dir=budget_dir / "progress",
+        ),
+        write_partner_labels(
+            label,
+            labels,
+            budget_name=budget_name,
+            analysis_seed=analysis_seed,
+            output_dir=budget_dir / "partners",
+        ),
+    ]
 
 
 def _write_study_summary(

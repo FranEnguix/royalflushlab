@@ -15,6 +15,7 @@ consumption, which makes it an unfair basis for comparison.
 from __future__ import annotations
 
 import json
+import statistics
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -62,6 +63,25 @@ class RunSummary:
     test_metrics_interval_mean: dict[str, float] = field(default_factory=dict)
     """Mean of every evaluation up to the budget, a measure of learning speed.
     Every other metric field is the score at ``checkpoint_id`` itself."""
+    model_distance: float | None = None
+    """How far the agents' models are from their average, relative to its norm.
+    ``None`` for a single model, and for results recorded without it."""
+
+    @property
+    def agent_measures(self) -> dict[str, float]:
+        """Differences between agents at ``checkpoint_id``. With one server or
+        centralized model, every agent gets that model's score, and there is no
+        spread to report."""
+        if self.aggregation != "agent_mean":
+            score = self.test_metrics.get("f1_macro")
+            return {} if score is None else {"worst_agent_f1_macro": score}
+        scores = list(self.agent_test_f1_macro.values())
+        measures = {"worst_agent_f1_macro": min(scores)} if scores else {}
+        if len(scores) > 1:
+            measures["agent_f1_macro_sd"] = statistics.stdev(scores)
+        if self.model_distance is not None:
+            measures["model_distance"] = self.model_distance
+        return measures
 
 
 def _last_checkpoint_id(manifest: pd.DataFrame, run_dir: Path) -> str:
@@ -273,6 +293,15 @@ def load_run_summary(run_dir: Path, *, seed: int, algorithm_name: str) -> RunSum
     )
 
 
+def _model_distance(run_dir: Path, checkpoint_id: str) -> float | None:
+    path = run_dir / "common" / "model_distance.csv"
+    if not path.exists():
+        return None
+    distances = read_csv(path)
+    rows = distances[distances["checkpoint_id"] == checkpoint_id]
+    return None if rows.empty else float(rows.iloc[0]["relative_distance"])
+
+
 def _reached_checkpoint_id(manifest: pd.DataFrame, *, budget_name: str) -> str | None:
     kind = CHECKPOINT_KIND_BY_BUDGET[budget_name]
     rows = manifest[manifest["checkpoint_kind"] == kind]
@@ -453,4 +482,5 @@ def load_budget_run_summary(
         coalition_sizes=coalition_sizes,
         pooled_validation_metrics=pooled_validation_metrics,
         test_metrics_interval_mean=_metric_mean_map("test", aggregation),
+        model_distance=_model_distance(run_dir, checkpoint_id),
     )

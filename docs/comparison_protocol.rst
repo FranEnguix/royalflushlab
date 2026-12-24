@@ -1,7 +1,7 @@
 Comparing algorithms fairly
 ===========================
 
-This page describes a study that chooses one coalition variant, tunes every
+This page describes a study that chooses one partner rule, tunes every
 algorithm with the same effort, and only then compares them. Repeat it for each
 dataset. No step before the last one reads a test metric.
 
@@ -12,7 +12,7 @@ dataset. No step before the last one reads a test metric.
      - Seeds
      - Data used to decide
      - Command
-   * - 1. Choose one SACoaL or SACowaL variant
+   * - 1. Choose one partner rule for SACoaL and SACowaL
      - Choosing seeds, for example 1001 to 1005
      - Validation
      - ``rfl select``
@@ -90,8 +90,75 @@ decentralized algorithms cannot match. For them, report quality next to the data
 sent. ``by_budget/training_examples/{group}/`` has a plot for this, ending in
 ``f1_macro_vs_bytes_sent``.
 
-Step 1: choose a variant
+How long to train
+--------------------
+
+Fix the number of passes before the final runs, and use the same number for every
+algorithm. The template uses 150. Curves do not have to be flat for a conclusion
+at that budget: "after 150 passes, A scores higher than B" needs only the same
+budget and enough seeds. A claim about final quality does need them to be flat.
+
+``by_budget/training_examples/progress/`` shows the score and rank of every
+algorithm at 25%, 50%, and 100% of the budget. If the ranking is the same at all
+three, the conclusion does not depend on where training stopped. If it changes,
+report that too. The curves of ``f1_macro`` against the budget show whether an
+algorithm was still improving.
+
+Questions and planned comparisons
+------------------------------------
+
+Three pairs of algorithms differ only in how models are combined, and the rows
+differ only in how partners are chosen:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Partners
+     - Consensus learning
+     - Consensus weighted
+   * - All neighbors
+     - ``col``
+     - ``cowl``
+   * - One random neighbor
+     - ``acol``
+     - ``acowl``
+   * - One random neighbor, after the initial training
+     - ``random_sacoal``
+     - ``random_sacowal``
+   * - Chosen by model similarity
+     - ``*_sacoal_*``
+     - ``*_sacowal_*``
+
+``rfl analyze`` always tests these pairs when both algorithms were run, in
+``by_budget/{budget}/planned/``. Each question has its own Holm correction:
+
+- ``consensus_rule``: ``cowl`` against ``col``, ``acowl`` against ``acol``, and
+  SACowaL against SACoaL with the same partner rule.
+- ``partner_choice``: SACoaL and SACowaL against the asynchronous algorithm of
+  their family, and against their control with random partners.
+- ``initial_training``: the controls against ``acol`` and ``acowl``.
+
+A gain over ``acol`` alone does not show that choosing partners helps, because
+SACoaL also trains once before its first round. A gain over ``random_sacoal``
+does. ``by_budget/training_examples/partners/`` shows whether the chosen partners
+have more similar labels than the other neighbors.
+
+Groups of similar agents
 ---------------------------
+
+Under Dirichlet skew, an agent may have no neighbor with similar data. This split
+gives several agents a similar label mix, as in hospitals with similar patients:
+
+.. code-block:: yaml
+
+   data_distribution: {name: groups, num_groups: 2, majority_share: 0.9}
+
+It suits algorithms that choose partners by similarity, so report it apart from
+IID and Dirichlet, and do not use it to choose the partner rule. ``rfl analyze``
+treats it as a separate study.
+
+Step 1: choose a partner rule
+--------------------------------
 
 Run the eight variants with the values of ``kappa`` and ``tau`` to try, and the
 same learning rate for all of them:
@@ -109,17 +176,22 @@ same learning rate for all of them:
          kappa: [0.3, 0.5, 0.7]
      # ... the other seven variants, with three values each
 
-``rfl select --project NAME`` chooses one winner per dataset, and writes its
-entry to ``selection/{dataset}__{model}__selected_algorithm.yml``. The score is
-macro F1 on validation data when the budget was reached, averaged over seeds and
-then over data distributions, topologies, and numbers of agents. The best variant
-can depend on the number of neighbors, so choose it on every topology of the final
+``rfl select --project NAME`` chooses one partner rule per dataset: Sim or Dis,
+``kappa`` or ``tau``, and its value. SACoaL and SACowaL both use it from then on.
+If each family had its own best rule, a difference between them could come from the
+partner rule instead of the way models are combined. The command says how much
+better each family would do with its own best rule.
+
+The entries of both algorithms are written to
+``selection/{dataset}__{model}__selected_algorithms.yml``. The score is macro F1
+on validation data when the budget was reached, averaged over seeds and then over
+the two families, data distributions, topologies, and numbers of agents. The best
+rule can depend on the number of neighbors, so choose it on every topology of the final
 comparison, not on one.
 
-``consensus_iterations`` and ``consensus_step_warmup_iterations`` differ between
-networks when they are matched as above. They are not part of what is chosen, and
-the file with the chosen algorithm leaves them out in that case: copy the
-expressions from the grid.
+``consensus_iterations`` and ``consensus_step_warmup_iterations`` set the amount
+of communication. They are not part of what is chosen, and the file with the
+chosen algorithms leaves them out: copy the expressions from the grid.
 
 Agent models are scored on every agent's validation data together
 (``split = validation_pooled``). Under label skew, an agent's own validation data
@@ -140,7 +212,8 @@ under ``training``:
      - name: fedprox
        lr: [0.0003, 0.001, 0.003, 0.01, 0.03]
        params: {mu: [0.01, 0.1, 1.0]}
-     # ... the other algorithms, and the variant chosen in step 1
+     # ... the other algorithms, SACoaL and SACowaL with the rule chosen in
+     # step 1, and the two controls with the same bootstrap_epochs
 
 ``rfl tune --project NAME`` refuses a project where the algorithms tried
 different learning rates. It warns when the best one is at the end of the list,
@@ -161,9 +234,10 @@ final grid, one grid per dataset. The grids can share a project name. Then run:
    rfl analyze --project FINAL \
      --selection selection/selection.json --tuning tuning/tuning.json
 
-It stops if a seed was already used for choosing, if the chosen variant has other
-parameters, or if an algorithm was not run as tuned. The chosen variant is the
-reference of the paired comparisons (see :doc:`analysis`).
+It stops if a seed was already used for choosing, if SACoaL or SACowaL was not run
+with the chosen partner rule, if a control had other initial training, or if an
+algorithm was not run as tuned. SACoaL and SACowaL with the chosen rule are the
+references of the paired comparisons (see :doc:`analysis`).
 
 Decide which budget, metric, and measure is the main result before looking at the
 results. The score when the ``training_examples`` budget was reached is the usual

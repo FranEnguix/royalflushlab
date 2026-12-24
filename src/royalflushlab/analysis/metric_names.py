@@ -12,6 +12,9 @@ METRIC_DISPLAY_NAMES: dict[str, str] = {
     "recall_macro": "Recall (macro)",
     "precision_weighted": "Precision (weighted)",
     "recall_weighted": "Recall (weighted)",
+    "worst_agent_f1_macro": "Worst agent F1 macro",
+    "agent_f1_macro_sd": "SD of F1 macro between agents",
+    "model_distance": "Distance between the agents' models",
 }
 
 

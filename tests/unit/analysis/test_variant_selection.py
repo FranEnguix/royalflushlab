@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from royalflushlab.analysis.variant_selection import (
+    PARTNER_RULE,
     TUNING,
     VARIANT,
     RankedCandidate,
@@ -21,6 +22,10 @@ SIM = json.dumps({"name": "sim_sacoal_kappa", "params": {"kappa": 0.5}})
 DIS = json.dumps({"name": "dis_sacowal_kappa", "params": {"kappa": 0.5}})
 
 
+def _rule(name: str, mean: float) -> RankedCandidate:
+    return RankedCandidate({"name": name, "params": {}}, mean, 1.0, 2, {"sacoal": mean})
+
+
 def _selection() -> Selection:
     return Selection(
         kind=VARIANT,
@@ -28,8 +33,8 @@ def _selection() -> Selection:
         budget_name="training_examples",
         seeds=(1, 2),
         rankings={
-            "dry_bean__mlp4": {VARIANT: (RankedCandidate(json.loads(SIM), 0.9, 1.0, 2),)},
-            "cifar10__cnn_small": {VARIANT: (RankedCandidate(json.loads(DIS), 0.8, 1.0, 2),)},
+            "dry_bean__mlp4": {PARTNER_RULE: (_rule("sim_kappa", 0.9),)},
+            "cifar10__cnn_small": {PARTNER_RULE: (_rule("dis_tau", 0.8),)},
         },
     )
 
@@ -66,16 +71,27 @@ def test_selection_survives_a_round_trip(tmp_path: Path) -> None:
         read_selection(path, kind=TUNING)
 
 
-def test_each_workload_keeps_only_its_own_winner() -> None:
-    present = ["dis_sacowal_kappa", "fedavg", "sim_sacoal_kappa", "sim_sacowal_tau"]
+def test_each_workload_keeps_its_partner_rule_in_both_families() -> None:
+    present = [
+        "dis_sacoal_tau",
+        "dis_sacowal_tau",
+        "fedavg",
+        "random_sacoal",
+        "sim_sacoal_kappa",
+        "sim_sacowal_kappa",
+    ]
     selection = _selection()
     assert comparison_members(selection, "dry_bean__mlp4", present) == (
         "fedavg",
+        "random_sacoal",
         "sim_sacoal_kappa",
+        "sim_sacowal_kappa",
     )
     assert comparison_members(selection, "cifar10__cnn_small", present) == (
-        "dis_sacowal_kappa",
+        "dis_sacoal_tau",
+        "dis_sacowal_tau",
         "fedavg",
+        "random_sacoal",
     )
     with pytest.raises(SelectionError, match="made no choice"):
         comparison_members(selection, "mnist__mlp4", present)

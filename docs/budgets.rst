@@ -12,7 +12,7 @@ The four budgets
 .. code-block:: yaml
 
    budgets:
-     training_passes: 30
+     training_passes: 150
      algorithm_time_seconds: 600
      communication_bytes: 1000000000
      message_count: 10000

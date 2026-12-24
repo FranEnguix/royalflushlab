@@ -72,7 +72,8 @@ Paired comparisons
 
 ``rfl analyze --reference ALGORITHM`` (repeatable), or ``--selection``, compares
 each reference with every other algorithm, seed by seed. For macro F1,
-balanced accuracy, and loss, ``by_budget/{budget}/paired/`` holds a LaTeX table
+balanced accuracy, loss, and the agent measures below,
+``by_budget/{budget}/paired/`` holds a LaTeX table
 and a plot, plus one CSV with every number.
 
 Each comparison is made on two measures:
@@ -82,6 +83,15 @@ Each comparison is made on two measures:
   point. It rewards fast early learning, but it also depends on how often an
   algorithm is evaluated and on work done before its next evaluation, such as
   the semantic bootstrap. Use ``at_budget`` for claims about final quality.
+
+Three measures of the differences between agents are compared at the budget only:
+
+- ``worst_agent_f1_macro``: macro F1 of the agent with the lowest score. For a
+  server or centralized algorithm it is the score of its one model.
+- ``agent_f1_macro_sd``: the standard deviation of macro F1 between agents.
+- ``model_distance``: how far the agents' models are from their average, relative
+  to its norm (``common/model_distance.csv``). Neither direction is better. It is
+  missing from results recorded before that file existed.
 
 Every comparison reports:
 
@@ -97,10 +107,31 @@ primary one before looking at the results. An exact test on ``n`` seeds cannot
 give a p-value below ``2 / 2**n``. The table says so when that makes
 significance impossible after the correction.
 
-Choosing a variant and tuning
---------------------------------
+Planned comparisons
+----------------------
 
-``rfl select`` chooses one of the eight coalition variants, and ``rfl tune`` the
+``by_budget/{budget}/planned/`` tests the pairs of algorithms that answer the
+study's questions: whether consensus weighted is better than consensus learning,
+whether choosing partners helps, and what the initial training does alone
+(``royalflushlab.analysis.planned``). It covers macro F1 and worst agent F1, with a
+table and a plot per question and one CSV. The Holm correction is over the pairs
+of one question. No option is needed.
+
+For the ``training_examples`` budget, the same tests are repeated at 25% and 50%
+of it. Each share uses the nearest evaluation, and is left out when none is
+within 5% of the budget. ``progress/`` has the score and rank of every algorithm
+at each share.
+
+``partners/`` compares each coalition with the agent's other neighbors: the
+distance is the total variation between the label shares of two agents'
+training data, from 0 (the same) to 1 (no label in common). A coalition counts for
+as long as the agent kept it. Algorithms that put every neighbor in the coalition
+have nothing to compare.
+
+Choosing a partner rule and tuning
+-------------------------------------
+
+``rfl select`` chooses one partner rule for SACoaL and SACowaL, and ``rfl tune`` the
 learning rate and own parameters of every algorithm. Both use validation data
 only. See :doc:`comparison_protocol`.
 
@@ -342,8 +373,8 @@ one dataset and distribution at a time
 Each has a plot and a table of differences paired by seed, with an exact Wilcoxon
 test, Holm-adjusted over the table, and the data sent on both networks. One CSV
 per dataset and distribution has every number. ``centralized`` is left out of the
-tests, because no network changes it. With ``--selection``, only the chosen
-variant is included.
+tests, because no network changes it. With ``--selection``, only the variants
+with the chosen partner rule are included.
 
 A denser topology sends much more data for the same training, so its score alone
 does not show that it is a better choice: read it next to the data sent, or use
