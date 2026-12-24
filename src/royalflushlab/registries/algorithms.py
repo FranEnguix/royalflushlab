@@ -162,12 +162,10 @@ ALGORITHM_REGISTRY: dict[str, AlgorithmInfo] = {
         requires_topology=True,
         required_params=(
             "consensus_iterations",
-            "consensus_step_warmup_iterations",
             "distance_sensitivity",
             "minimum_exchange_probability",
         ),
         optional_params=("exploration_rounds",),
-        has_consensus_step_warmup=True,
     ),
     "sim_sacoal_kappa": AlgorithmInfo(
         key="sim_sacoal_kappa",
@@ -352,7 +350,6 @@ ALGORITHM_FAMILIES: dict[str, tuple[str, ...]] = {
     "col_family": (
         "col",
         "acol",
-        "swans",
         "sim_sacoal_kappa",
         "dis_sacoal_kappa",
         "sim_sacoal_tau",
@@ -361,6 +358,7 @@ ALGORITHM_FAMILIES: dict[str, tuple[str, ...]] = {
     "cowl_family": (
         "cowl",
         "acowl",
+        "swans",
         "sim_sacowal_kappa",
         "dis_sacowal_kappa",
         "sim_sacowal_tau",
@@ -401,7 +399,6 @@ ALGORITHM_FAMILIES: dict[str, tuple[str, ...]] = {
         "fedavg",
         "col",
         "acol",
-        "swans",
         "sim_sacoal_kappa",
         "dis_sacoal_kappa",
         "sim_sacoal_tau",
@@ -411,6 +408,7 @@ ALGORITHM_FAMILIES: dict[str, tuple[str, ...]] = {
         "fedavg",
         "cowl",
         "acowl",
+        "swans",
         "sim_sacowal_kappa",
         "dis_sacowal_kappa",
         "sim_sacowal_tau",

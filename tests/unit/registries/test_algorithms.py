@@ -62,12 +62,12 @@ def test_reference_and_cfl_algorithms_do_not_require_topology(key: str) -> None:
     assert get_algorithm_info(key).requires_topology is False
 
 
-@pytest.mark.parametrize("key", ["col", "acol", "swans", *sorted(SACOAL_FAMILY)])
+@pytest.mark.parametrize("key", ["col", "acol", *sorted(SACOAL_FAMILY)])
 def test_epsilon_family_has_consensus_step_warmup(key: str) -> None:
     assert get_algorithm_info(key).has_consensus_step_warmup is True
 
 
-@pytest.mark.parametrize("key", ["cowl", "acowl", *sorted(SACOWAL_FAMILY)])
+@pytest.mark.parametrize("key", ["cowl", "acowl", "swans", *sorted(SACOWAL_FAMILY)])
 def test_mh_family_has_no_consensus_step_warmup(key: str) -> None:
     assert get_algorithm_info(key).has_consensus_step_warmup is False
 

@@ -72,7 +72,7 @@ def test_planned_pairs_differ_in_one_thing() -> None:
         "partner_choice": [
             ("sim_sacoal_tau", "acol"),
             ("sim_sacowal_tau", "acowl"),
-            ("swans", "acol"),
+            ("swans", "acowl"),
         ],
     }
 

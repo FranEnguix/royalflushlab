@@ -268,7 +268,6 @@ under ``training``:
        lr: [0.0003, 0.001, 0.003, 0.01, 0.03]
        params:
          consensus_iterations: "3 * num_edges // num_agents"
-         consensus_step_warmup_iterations: "num_agents * 5"
          distance_sensitivity: [10, 30, 100]
          minimum_exchange_probability: 0.0
      # ... the other algorithms, SACoaL and SACowaL with the rule chosen in

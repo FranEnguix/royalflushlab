@@ -55,7 +55,6 @@ from royalflushlab.training.warmup import warm_up
 EPSILON_FAMILY = {
     "col",
     "acol",
-    "swans",
     "sim_sacoal_kappa",
     "dis_sacoal_kappa",
     "sim_sacoal_tau",
@@ -64,6 +63,7 @@ EPSILON_FAMILY = {
 MH_FAMILY = {
     "cowl",
     "acowl",
+    "swans",
     "sim_sacowal_kappa",
     "dis_sacowal_kappa",
     "sim_sacowal_tau",

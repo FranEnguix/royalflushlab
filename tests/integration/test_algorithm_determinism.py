@@ -85,7 +85,6 @@ def _build(name: str) -> Any:
         kwargs.update(
             graph=_ring_graph(),
             consensus_iterations=2,
-            consensus_step_warmup_iterations=2,
             distance_sensitivity=1.0,
             minimum_exchange_probability=0.5,
         )

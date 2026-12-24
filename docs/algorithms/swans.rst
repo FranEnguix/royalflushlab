@@ -1,7 +1,7 @@
 ``swans`` -- Semantic-Weighted Automatic Neighbor Selection
 ==============================================================
 
-*Experimental.* :doc:`acol` whose agents skip most exchanges with neighbors
+*Experimental.* :doc:`acowl` whose agents skip most exchanges with neighbors
 that have different data. An agent decides **whether** to exchange models, not
 only with whom.
 
@@ -25,8 +25,10 @@ is close to 0 for IID data.
 Exchanges
 -------------
 
-Training, partner sampling, ``epsilon``, and the pairwise update are those of
-:doc:`acol`. The pair exchanges models with probability
+Training, partner sampling, and the pairwise update with the
+Metropolis-Hastings weight :math:`w_{ij} = 1 / (1 + \max(d_i, d_j))` are those of
+:doc:`acowl`. The degrees are those of the network, whether or not a pair often
+skips its exchanges. There is no ``epsilon`` and no step size warmup. The pair exchanges models with probability
 
 .. math::
 
@@ -35,7 +37,7 @@ Training, partner sampling, ``epsilon``, and the pairwise update are those of
 where ``distance_sensitivity`` is :math:`\beta` and
 ``minimum_exchange_probability`` is :math:`\gamma`. A skipped interaction
 sends nothing, but counts as one of the ``H`` interactions of the round, so
-SWANS communicates less than ACoL when data differ. With the optional
+SWANS communicates less than ACowL when data differ. With the optional
 ``exploration_rounds`` ``R``, the minimum starts at 1 and falls linearly to
 :math:`\gamma` over the agent's first ``R`` local rounds.
 
@@ -45,8 +47,8 @@ sent too little to reach the byte and message budgets. Comparisons at a budget
 leave out the runs that did not reach it.
 
 - **Model ownership**: one model per agent.
-- **Communication**: one fingerprint per neighbor at the start, then as
-  :doc:`acol` for the exchanges that take place.
+- **Communication**: one degree and one fingerprint per neighbor at the start, then as
+  :doc:`acowl` for the exchanges that take place.
 - **Applicable budgets**: all four, but a run may end without reaching bytes and
   messages.
 - **Topology**: required.

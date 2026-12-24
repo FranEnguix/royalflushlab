@@ -18,6 +18,7 @@ construction are **technical mechanisms**, not public family names.
   :doc:`sacoal_tau` (``sim_sacoal_tau``/``dis_sacoal_tau``).
 - **Consensus-weighted learning** (synchronous/asynchronous/coalition,
   Metropolis-Hastings edge weights, no warmup): :doc:`cowl`, :doc:`acowl`,
+  :doc:`swans`,
   :doc:`sacowal_kappa` (``sim_sacowal_kappa``/``dis_sacowal_kappa``),
   :doc:`sacowal_tau` (``sim_sacowal_tau``/``dis_sacowal_tau``).
 

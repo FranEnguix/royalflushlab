@@ -149,7 +149,6 @@ ALGORITHMS = [
             "name": "swans",
             "params": {
                 "consensus_iterations": 1,
-                "consensus_step_warmup_iterations": 1,
                 "distance_sensitivity": 1.0,
                 "minimum_exchange_probability": 0.5,
             },

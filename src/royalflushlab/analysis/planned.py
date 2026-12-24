@@ -83,7 +83,7 @@ def planned_pairs(present: Iterable[str]) -> dict[str, list[tuple[str, str]]]:
             for family, asynchronous in (("sacoal", "acol"), ("sacowal", "acowl"))
             for variant in ALGORITHM_FAMILIES[family]
         ]
-        + [("swans", "acol")],
+        + [("swans", "acowl")],
     }
     available = set(present)
     return {

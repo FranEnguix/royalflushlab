@@ -98,7 +98,6 @@ $dataset_block
     - name: swans
       params:
         consensus_iterations: "3 * num_edges // num_agents"
-        consensus_step_warmup_iterations: "num_agents * 5"
         distance_sensitivity: 30          # PLACEHOLDER
         minimum_exchange_probability: 0.0
 

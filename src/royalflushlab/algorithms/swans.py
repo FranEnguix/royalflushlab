@@ -1,9 +1,10 @@
-"""`swans`: ACoL whose agents skip exchanges with neighbors that have different data.
+"""`swans`: ACowL whose agents skip exchanges with neighbors that have different data.
 
 Before training, neighbors exchange one label-free fingerprint of their data.
-An agent then picks a neighbor at random, as in ACoL, and exchanges models with
+An agent then picks a neighbor at random, as in ACowL, and exchanges models with
 a probability that falls with the distance between their fingerprints. A
 skipped interaction sends nothing, but counts as one of the ``H`` interactions.
+Exchanged models are averaged with the Metropolis-Hastings weight.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from typing import Any
 
 import numpy as np
 
-from royalflushlab.algorithms.acol import AcolAlgorithm
+from royalflushlab.algorithms.acowl import AcowlAlgorithm
 from royalflushlab.algorithms.base import ActionResult, Message
 from royalflushlab.algorithms.fingerprint import (
     Fingerprint,
@@ -24,16 +25,16 @@ from royalflushlab.config.schemas.training import PER_AGENT_INITIAL_WEIGHTS
 from royalflushlab.randomness import exchange_decision_rng
 
 
-class SwansAlgorithm(AcolAlgorithm):
+class SwansAlgorithm(AcowlAlgorithm):
     def __init__(
         self,
         *,
         distance_sensitivity: float,
         minimum_exchange_probability: float,
         exploration_rounds: int = 0,
-        **acol_arguments: Any,
+        **acowl_arguments: Any,
     ) -> None:
-        super().__init__(**acol_arguments)
+        super().__init__(**acowl_arguments)
         if self.training_config.initial_weights == PER_AGENT_INITIAL_WEIGHTS:
             raise ValueError(
                 "swans needs initial_weights: shared, because fingerprints made with "
@@ -50,7 +51,7 @@ class SwansAlgorithm(AcolAlgorithm):
         }
 
     def initialize(self) -> ActionResult:
-        warmup = super().initialize()
+        degrees = super().initialize()
         fingerprints: dict[str, Fingerprint] = {
             agent_id: compute_fingerprint(
                 self.models[agent_id], self.agent_train_data[agent_id][0], device=self.device
@@ -73,7 +74,7 @@ class SwansAlgorithm(AcolAlgorithm):
             for agent_id in self.agent_ids
             for neighbor in self.graph.neighbors(agent_id)
         )
-        return ActionResult(messages=(*warmup.messages, *messages))
+        return ActionResult(messages=(*degrees.messages, *messages))
 
     def exchange_probability(self, initiator: str, partner: str) -> float:
         """At least the minimum, and 1 when the two agents' data look alike.

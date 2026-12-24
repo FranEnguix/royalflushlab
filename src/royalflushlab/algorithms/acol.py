@@ -139,11 +139,8 @@ class AcolAlgorithm:
             acting_agent_id=agent_id,
         )
 
-    def _accepts_exchange(self, initiator: str, partner: str) -> bool:
-        """Whether the pair exchanges models. Always, except in subclasses."""
-        return True
-
-    def _exchange(self, initiator: str, partner: str) -> tuple[Message, ...]:
+    def _do_consensus_interaction(self, initiator: str) -> ActionResult:
+        partner = self._sample_partner(initiator)
         messages = (
             Message(self.model_type, initiator, partner, "consensus_exchange", self._model_bytes),
             Message(self.model_type, partner, initiator, "consensus_exchange", self._model_bytes),
@@ -158,13 +155,6 @@ class AcolAlgorithm:
         state_j = clone_state_dict(self.models[partner].state_dict())
         self.models[initiator].load_state_dict(convex_combine(state_i, state_j, new_eps))
         self.models[partner].load_state_dict(convex_combine(state_j, state_i, new_eps))
-        return messages
-
-    def _do_consensus_interaction(self, initiator: str) -> ActionResult:
-        partner = self._sample_partner(initiator)
-        messages: tuple[Message, ...] = ()
-        if self._accepts_exchange(initiator, partner):
-            messages = self._exchange(initiator, partner)
 
         self._consensus_count[initiator] += 1
         completed_agent = None
