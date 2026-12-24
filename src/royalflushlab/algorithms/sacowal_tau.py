@@ -11,6 +11,7 @@ from torch import nn
 
 from royalflushlab.algorithms._coalition_common import (
     Orientation,
+    SimilarityBasis,
     orientation_scores,
     run_semantic_bootstrap,
     threshold_coalition,
@@ -59,6 +60,7 @@ class SacowalTauAlgorithm:
         intra_coalition_probability: float,
         eta: Orientation,
         tau: float,
+        similarity_basis: SimilarityBasis = "model",
     ) -> None:
         self.agent_ids = list(agent_ids)
         self.graph = graph
@@ -70,6 +72,7 @@ class SacowalTauAlgorithm:
         self.consensus_iterations = consensus_iterations
         self.bootstrap_epochs = bootstrap_epochs
         self.similarity_function = similarity_function
+        self.similarity_basis = similarity_basis
         self.p_in = intra_coalition_probability
         self.eta = eta
         self.tau = tau
@@ -107,6 +110,7 @@ class SacowalTauAlgorithm:
             device=self.device,
             call_index=self._call_index,
             similarity_function=self.similarity_function,
+            similarity_basis=self.similarity_basis,
             model_type=self.model_type,
             model_bytes=self._model_bytes,
             epsilons=None,
@@ -151,13 +155,14 @@ class SacowalTauAlgorithm:
         state_i = clone_state_dict(self.models[initiator].state_dict())
         state_j = clone_state_dict(self.models[partner].state_dict())
 
-        score = compatibility_score(
-            self.similarity_function,
-            flatten_parameters(self.models[initiator]),
-            flatten_parameters(self.models[partner]),
-        )
-        self.cache[initiator][partner] = score
-        self.cache[partner][initiator] = score
+        if self.similarity_basis == "model":
+            score = compatibility_score(
+                self.similarity_function,
+                flatten_parameters(self.models[initiator]),
+                flatten_parameters(self.models[partner]),
+            )
+            self.cache[initiator][partner] = score
+            self.cache[partner][initiator] = score
 
         weight = mh_edge_weight(self.degrees[initiator], self.degrees[partner])
         self.models[initiator].load_state_dict(convex_combine(state_i, state_j, weight))

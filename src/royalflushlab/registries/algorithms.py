@@ -51,12 +51,19 @@ def _similarity_function(name: str, value: Any) -> None:
         raise ConfigValidationError(f"Algorithm parameter '{name}' must be one of {sorted(valid)}.")
 
 
+def _similarity_basis(name: str, value: Any) -> None:
+    valid = ("initial_training", "model")
+    if value not in valid:
+        raise ConfigValidationError(f"Algorithm parameter '{name}' must be one of {list(valid)}.")
+
+
 _PARAM_VALIDATORS: dict[str, Callable[[str, Any], None]] = {
     "mu": _positive_number,
     "consensus_iterations": _positive_int,
     "consensus_step_warmup_iterations": _positive_int,
     "bootstrap_epochs": _positive_int,
     "similarity_function": _similarity_function,
+    "similarity_basis": _similarity_basis,
     "intra_coalition_probability": lambda n, v: _unit_interval(n, v),
     "kappa": lambda n, v: _unit_interval(n, v, low_exclusive=True),
     "tau": lambda n, v: _unit_interval(n, v),
@@ -151,6 +158,7 @@ ALGORITHM_REGISTRY: dict[str, AlgorithmInfo] = {
             "intra_coalition_probability",
             "kappa",
         ),
+        optional_params=("similarity_basis",),
         has_consensus_step_warmup=True,
     ),
     "dis_sacoal_kappa": AlgorithmInfo(
@@ -165,6 +173,7 @@ ALGORITHM_REGISTRY: dict[str, AlgorithmInfo] = {
             "intra_coalition_probability",
             "kappa",
         ),
+        optional_params=("similarity_basis",),
         has_consensus_step_warmup=True,
     ),
     "sim_sacoal_tau": AlgorithmInfo(
@@ -179,6 +188,7 @@ ALGORITHM_REGISTRY: dict[str, AlgorithmInfo] = {
             "intra_coalition_probability",
             "tau",
         ),
+        optional_params=("similarity_basis",),
         has_consensus_step_warmup=True,
     ),
     "dis_sacoal_tau": AlgorithmInfo(
@@ -193,6 +203,7 @@ ALGORITHM_REGISTRY: dict[str, AlgorithmInfo] = {
             "intra_coalition_probability",
             "tau",
         ),
+        optional_params=("similarity_basis",),
         has_consensus_step_warmup=True,
     ),
     "sim_sacowal_kappa": AlgorithmInfo(
@@ -206,6 +217,7 @@ ALGORITHM_REGISTRY: dict[str, AlgorithmInfo] = {
             "intra_coalition_probability",
             "kappa",
         ),
+        optional_params=("similarity_basis",),
     ),
     "dis_sacowal_kappa": AlgorithmInfo(
         key="dis_sacowal_kappa",
@@ -218,6 +230,7 @@ ALGORITHM_REGISTRY: dict[str, AlgorithmInfo] = {
             "intra_coalition_probability",
             "kappa",
         ),
+        optional_params=("similarity_basis",),
     ),
     "sim_sacowal_tau": AlgorithmInfo(
         key="sim_sacowal_tau",
@@ -230,6 +243,7 @@ ALGORITHM_REGISTRY: dict[str, AlgorithmInfo] = {
             "intra_coalition_probability",
             "tau",
         ),
+        optional_params=("similarity_basis",),
     ),
     "dis_sacowal_tau": AlgorithmInfo(
         key="dis_sacowal_tau",
@@ -242,6 +256,7 @@ ALGORITHM_REGISTRY: dict[str, AlgorithmInfo] = {
             "intra_coalition_probability",
             "tau",
         ),
+        optional_params=("similarity_basis",),
     ),
 }
 

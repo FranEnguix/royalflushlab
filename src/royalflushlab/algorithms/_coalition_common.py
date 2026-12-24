@@ -32,6 +32,16 @@ from royalflushlab.config.schemas.training import TrainingConfig
 from royalflushlab.scheduler.topk import top_k
 from royalflushlab.training.local_train import train_local
 
+SimilarityBasis = Literal["model", "initial_training"]
+"""What the compatibility cache compares.
+
+``model``: the current models, refreshed for a pair at each of its exchanges.
+``initial_training``: how each model changed in the semantic bootstrap, measured
+once. Agents that start from the same weights and mix often have nearly equal
+models, so ``model`` scores end up close to 1 and mostly reflect when a pair last
+met; the changes still differ between agents with different data.
+"""
+
 
 def run_semantic_bootstrap(
     *,
@@ -45,6 +55,7 @@ def run_semantic_bootstrap(
     device: torch.device,
     call_index: dict[str, int],
     similarity_function: str,
+    similarity_basis: SimilarityBasis,
     model_type: str,
     model_bytes: int,
     epsilons: dict[str, float] | None,
@@ -56,8 +67,10 @@ def run_semantic_bootstrap(
     that SACoaL-kappa/tau perform alongside cache initialization; pass
     ``None`` for the MH family (SACowaL-kappa/tau), which has no epsilon
     state. ``exchange_degree`` sends the one-time initial degree payload for
-    the MH family.
+    the MH family. Both values of ``similarity_basis`` use the models exchanged
+    here and send the same messages.
     """
+    start = {agent_id: flatten_parameters(models[agent_id]).clone() for agent_id in agent_ids}
     total_steps = 0
     total_samples = 0
     for agent_id in agent_ids:
@@ -79,7 +92,9 @@ def run_semantic_bootstrap(
 
     messages: list[Message] = []
     cache: dict[str, dict[str, float]] = {agent_id: {} for agent_id in agent_ids}
-    flattened = {agent_id: flatten_parameters(models[agent_id]) for agent_id in agent_ids}
+    compared = {agent_id: flatten_parameters(models[agent_id]) for agent_id in agent_ids}
+    if similarity_basis == "initial_training":
+        compared = {agent_id: compared[agent_id] - start[agent_id] for agent_id in agent_ids}
     for agent_id in agent_ids:
         for neighbor in graph.neighbors(agent_id):
             messages.append(
@@ -102,7 +117,7 @@ def run_semantic_bootstrap(
                     )
                 )
             cache[agent_id][neighbor] = compatibility_score(
-                similarity_function, flattened[agent_id], flattened[neighbor]
+                similarity_function, compared[agent_id], compared[neighbor]
             )
 
     if epsilons is not None:

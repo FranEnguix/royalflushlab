@@ -152,6 +152,7 @@ def _build_algorithm(
             "consensus_iterations": params["consensus_iterations"],
             "bootstrap_epochs": params["bootstrap_epochs"],
             "similarity_function": params["similarity_function"],
+            "similarity_basis": params.get("similarity_basis", "model"),
             "intra_coalition_probability": params["intra_coalition_probability"],
             "eta": "sim" if algo_name.startswith("sim_") else "dis",
             **common,

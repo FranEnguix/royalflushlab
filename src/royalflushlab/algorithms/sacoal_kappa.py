@@ -12,6 +12,7 @@ from torch import nn
 
 from royalflushlab.algorithms._coalition_common import (
     Orientation,
+    SimilarityBasis,
     orientation_scores,
     run_semantic_bootstrap,
     topk_coalition,
@@ -60,6 +61,7 @@ class SacoalKappaAlgorithm:
         intra_coalition_probability: float,
         eta: Orientation,
         kappa: float,
+        similarity_basis: SimilarityBasis = "model",
     ) -> None:
         self.agent_ids = list(agent_ids)
         self.graph = graph
@@ -72,6 +74,7 @@ class SacoalKappaAlgorithm:
         self.consensus_step_warmup_iterations = consensus_step_warmup_iterations
         self.bootstrap_epochs = bootstrap_epochs
         self.similarity_function = similarity_function
+        self.similarity_basis = similarity_basis
         self.p_in = intra_coalition_probability
         self.eta = eta
         self.kappa = kappa
@@ -142,6 +145,7 @@ class SacoalKappaAlgorithm:
             device=self.device,
             call_index=self._call_index,
             similarity_function=self.similarity_function,
+            similarity_basis=self.similarity_basis,
             model_type=self.model_type,
             model_bytes=self._model_bytes,
             epsilons=self.epsilons,
@@ -190,13 +194,14 @@ class SacoalKappaAlgorithm:
         state_i = clone_state_dict(self.models[initiator].state_dict())
         state_j = clone_state_dict(self.models[partner].state_dict())
 
-        score = compatibility_score(
-            self.similarity_function,
-            flatten_parameters(self.models[initiator]),
-            flatten_parameters(self.models[partner]),
-        )
-        self.cache[initiator][partner] = score
-        self.cache[partner][initiator] = score
+        if self.similarity_basis == "model":
+            score = compatibility_score(
+                self.similarity_function,
+                flatten_parameters(self.models[initiator]),
+                flatten_parameters(self.models[partner]),
+            )
+            self.cache[initiator][partner] = score
+            self.cache[partner][initiator] = score
 
         new_eps = pairwise_epsilon_update(self.epsilons[initiator], self.epsilons[partner])
         self.epsilons[initiator] = new_eps

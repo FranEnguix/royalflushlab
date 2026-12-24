@@ -28,6 +28,23 @@ Setup: warmup then semantic bootstrap
    norms/variances. It compares the trained weights only, not the running
    statistics and batch counters of batch normalization.
 
+What the similarity compares
+-------------------------------
+
+``params.similarity_basis`` is optional and applies to all eight coalition variants:
+
+- ``model`` (the default) compares the current models. A pair's score is refreshed
+  at each of its exchanges.
+- ``initial_training`` compares how each model changed during the semantic
+  bootstrap, :math:`s(\theta_i - \theta_i^{0},\, \theta_j - \theta_j^{0})`, where
+  :math:`\theta^{0}` are the weights before it. Scores are measured once and kept, so
+  the ranking of neighbors, and each agent's coalition, do not change during the run.
+
+Both send the same messages. With shared starting weights and frequent exchanges,
+all models soon become almost equal, so ``model`` scores are close to 1 and
+mostly reflect when a pair last met. A ``tau`` below about 0.99 then puts every
+neighbor in a Sim coalition and none in a Dis one, and partners are random.
+
 Orientation score
 ---------------------
 
@@ -66,8 +83,8 @@ intra-coalition set :math:`I_i` and an out-of-coalition set
 and the remainder on :math:`O_i` (uniform within it); a degenerate
 partition (one empty side) samples uniformly over the non-empty side.
 
-At each interaction, only the contacted pair's cache entries are
-refreshed (``sigma_i(j) = sigma_j(i) = s(theta_i, theta_j)``, computed
+At each interaction, with ``similarity_basis: model``, only the contacted
+pair's cache entries are refreshed (``sigma_i(j) = sigma_j(i) = s(theta_i, theta_j)``, computed
 before the pairwise update mutates either model), then the ordinary ACoL
 pairwise ``epsilon`` update is applied. With ``kappa = 1`` every neighbor
 is in the coalition regardless of orientation, and partner selection
