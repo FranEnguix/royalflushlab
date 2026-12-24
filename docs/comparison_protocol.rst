@@ -104,6 +104,55 @@ three, the conclusion does not depend on where training stopped. If it changes,
 report that too. The curves of ``f1_macro`` against the budget show whether an
 algorithm was still improving.
 
+Values for the other budgets
+------------------------------
+
+A run stops only when it has reached every budget, so a value that is too high
+makes every run longer. Set data sent, messages, and algorithm time low enough
+that every algorithm reaches them before its last pass. All comparisons then come
+from the same runs.
+
+The values below are 90% of the least that any algorithm uses in 150 passes,
+rounded down. They were chosen from short runs, without looking at scores:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Dataset and model
+     - ``communication_bytes``
+     - ``message_count``
+     - ``algorithm_time_seconds``
+   * - ``dry_bean``, ``mlp64_32``, batch size 16
+     - 36 MB
+     - 2,700
+     - 26
+   * - ``fashion_mnist``, ``cnn_small``, batch size 32
+     - 410 MB
+     - 2,700
+     - 260
+   * - ``cifar10``, ``resnet8_gn``, batch size 32
+     - 840 MB
+     - 2,700
+     - 410
+
+- ``fedavg`` with 10 agents sends the least, so it sets data sent and messages.
+  ``centralized`` is the fastest, so it sets the time. ``local`` and
+  ``centralized`` send nothing and do not take part in the first two.
+- The times were measured on an Apple M4 Max, on the CPU for ``dry_bean`` and on
+  the GPU for the others, one experiment at a time. Measure them again on other
+  hardware.
+- Measure all of them again after changing the model, batch size, number of
+  passes, or smallest number of agents.
+- Decentralized algorithms reach the data budget early, for example ``col`` at
+  about pass 22 with 10 agents on a small world network and pass 2 with 20 agents
+  on a complete one. That budget mainly compares them with ``fedavg`` and
+  ``fedprox``. With matched consensus iterations, decentralized algorithms already
+  send similar amounts of data in 150 passes.
+
+``rfl init --dataset NAME`` writes the grid of the final comparison with these
+values. Its learning rates, ``mu``, and partner rule are placeholders until steps 1
+and 2 are done.
+
 Questions and planned comparisons
 ------------------------------------
 
@@ -222,8 +271,9 @@ the comparison keeps equal.
 Step 3: compare
 -----------------
 
-Copy the entries of ``tuning/{dataset}__{model}__tuned_algorithms.yml`` into the
-final grid, one grid per dataset. The grids can share a project name. Then run:
+Write one grid per dataset with ``rfl init --dataset NAME --output NAME.yml``, and
+replace its algorithms with the entries of
+``tuning/{dataset}__{model}__tuned_algorithms.yml``. The grids can share a project name. Then run:
 
 .. code-block:: bash
 

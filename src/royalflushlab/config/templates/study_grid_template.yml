@@ -1,0 +1,111 @@
+# Royal Flush Lab grid for the final comparison on $dataset
+#
+# One grid per dataset, because the budgets depend on the dataset and model.
+# See "Comparing algorithms fairly" in the documentation for the whole process.
+#
+# Before running it:
+# 1. Choose the partner rule with rfl select and the learning rates with
+#    rfl tune, on other seeds. The values marked PLACEHOLDER below are not tuned.
+# 2. Run one experiment at a time, on one computer. Otherwise algorithm time
+#    and energy are not comparable.
+
+schema_version: 1
+
+project:
+  name: final_comparison
+  description: "DFL and CFL algorithm comparison."
+
+runtime:
+  device: $device
+  # Run seeds: 42 to 51. Do not use them to choose or tune anything.
+  base_seed: 42
+  runs: 10
+  # Switzerland in 2025, including imports (VSE, 25 February 2026). Replace it,
+  # and cite the source, if the experiments run in another country.
+  carbon_intensity_g_per_kwh: 90
+
+grid:
+  workload:
+    - dataset:
+$dataset_block
+      model:
+        name: $model
+        dropout: 0.1
+
+  data_distribution:
+    - name: iid
+    - name: dirichlet
+      alpha: [0.5, 0.1]
+
+  num_agents: [10, 20]
+
+  training:
+    local_epochs: 1
+    optimizer: adam
+    loss: cross_entropy
+    lr: 0.001            # PLACEHOLDER: replaced by the tuned lr of each algorithm
+    weight_decay: 0.0
+    batch_size: $batch_size
+    initial_weights: shared
+
+  # A run stops when it has reached every budget. The last three are 90% of the
+  # least that any algorithm uses in 150 passes, so all of them are reached
+  # before training ends and no run is made longer. FedAvg with 10 agents sets
+  # bytes and messages, and Centralized sets the time. Measure them again after
+  # changing the model, batch size, passes, or smallest number of agents.
+  budgets:
+    training_passes: 150
+    # Measured on an Apple M4 Max ($measured_on). Measure it again on other hardware.
+    algorithm_time_seconds: $algorithm_time_seconds
+    communication_bytes: $communication_bytes
+    message_count: $message_count
+
+  topology:
+    - {source: generated, seed_policy: fixed, name: small_world, k: 4, p: 0.2, seed: 42}
+    - {source: generated, seed_policy: fixed, name: complete}
+
+  # Replace the entries with those from rfl tune, and keep the
+  # consensus_iterations and consensus_step_warmup_iterations given here.
+  # "3 * num_edges // num_agents" makes an asynchronous algorithm send as many
+  # models per local training as 3 synchronous iterations.
+  algorithm:
+    - local
+    - centralized
+    - fedavg
+    - name: fedprox
+      params:
+        mu: 0.1          # PLACEHOLDER
+
+    - name: col
+      params:
+        consensus_iterations: 3
+        consensus_step_warmup_iterations: graph_diameter
+    - name: cowl
+      params:
+        consensus_iterations: 3
+
+    - name: acol
+      params:
+        consensus_iterations: "3 * num_edges // num_agents"
+        consensus_step_warmup_iterations: "num_agents * 5"
+    - name: acowl
+      params:
+        consensus_iterations: "3 * num_edges // num_agents"
+
+    # PLACEHOLDER: Dis-kappa with 0.3 stands in for the rule from rfl select.
+    # Both algorithms must use the same rule and value.
+    - name: dis_sacoal_kappa
+      params:
+        consensus_iterations: "3 * num_edges // num_agents"
+        consensus_step_warmup_iterations: "num_agents * 5"
+        bootstrap_epochs: 1
+        similarity_function: cosine
+        intra_coalition_probability: 0.8
+        kappa: 0.3
+    - name: dis_sacowal_kappa
+      params:
+        consensus_iterations: "3 * num_edges // num_agents"
+        bootstrap_epochs: 1
+        similarity_function: cosine
+        intra_coalition_probability: 0.8
+        kappa: 0.3

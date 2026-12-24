@@ -30,6 +30,12 @@ class Budget(StrEnum):
     message_count = "message_count"
 
 
+class StudyDataset(StrEnum):
+    dry_bean = "dry_bean"
+    fashion_mnist = "fashion_mnist"
+    cifar10 = "cifar10"
+
+
 @contextmanager
 def _clean_errors() -> Iterator[None]:
     """Show an invalid selection or option as one line instead of a traceback."""
@@ -75,11 +81,16 @@ def init(
         "--force",
         help="Overwrite an existing file at the output path.",
     ),
+    dataset: StudyDataset | None = typer.Option(
+        None,
+        "--dataset",
+        help="Write the grid of the final comparison on this dataset instead.",
+    ),
 ) -> None:
-    """Write the authoritative experiment grid YAML template to the current directory."""
+    """Write an experiment grid YAML template to the current directory."""
     from royalflushlab.config.init_cmd import run_init
 
-    run_init(output=output, force=force)
+    run_init(output=output, force=force, dataset=None if dataset is None else dataset.value)
 
 
 @app.command()

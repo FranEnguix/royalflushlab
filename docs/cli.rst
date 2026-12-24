@@ -14,11 +14,15 @@ Prints the installed package version and exits.
 
 .. code-block:: text
 
-   rfl init [--output PATH] [--force]
+   rfl init [--output PATH] [--dataset NAME] [--force]
 
 Writes the authoritative experiment grid YAML template to ``PATH``
 (default ``experiment_grid.yml`` in the current directory). Refuses to
 overwrite an existing file unless ``--force`` is given.
+
+``--dataset`` writes the grid of the final comparison on ``dry_bean``,
+``fashion_mnist``, or ``cifar10`` instead, with the budgets for that dataset (see
+:doc:`comparison_protocol`).
 
 ``rfl expand``
 ---------------
