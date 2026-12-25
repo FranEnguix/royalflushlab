@@ -31,6 +31,7 @@ from royalflushlab.artifacts import data_partition as data_partition_artifacts
 from royalflushlab.artifacts import global_metrics as global_metrics_artifacts
 from royalflushlab.artifacts import model_distance as model_distance_artifacts
 from royalflushlab.artifacts import neighbors as neighbors_artifacts
+from royalflushlab.artifacts import own_accuracy as own_accuracy_artifacts
 from royalflushlab.artifacts import resource_metrics as resource_metrics_artifacts
 from royalflushlab.artifacts import run_summary as run_summary_artifacts
 from royalflushlab.artifacts import timings as timings_artifacts
@@ -323,6 +324,8 @@ def execute_run(
     global_metric_rows: list[dict[str, Any]] = []
     confusion_rows: list[dict[str, Any]] = []
     model_distance_rows: list[dict[str, Any]] = []
+    own_accuracy_rows: list[dict[str, Any]] = []
+    shares_by_agent = own_accuracy_artifacts.label_shares(agent_splits, labels_np, class_ids)
     message_rows: list[dict[str, Any]] = []
     coalition_rows: list[dict[str, Any]] = []
 
@@ -495,6 +498,15 @@ def execute_run(
             )
             per_agent_test_metrics[owner_id] = t_result.metrics
             per_agent_test_samples[owner_id] = t_result.num_samples
+            own_accuracy_rows.extend(
+                own_accuracy_artifacts.build_own_accuracy_rows(
+                    run_id=run_id,
+                    checkpoint_id=checkpoint_id,
+                    model_owner_id=owner_id,
+                    confusion_matrix=t_result.confusion_matrix,
+                    shares_by_agent=shares_by_agent,
+                )
+            )
 
             checkpoint_manager.consider_best(
                 owner_id=owner_id,
@@ -947,6 +959,9 @@ def execute_run(
         )
         confusion_matrices_artifacts.write_confusion_matrices_csv(
             common_dir / "confusion_matrices.csv", confusion_rows
+        )
+        own_accuracy_artifacts.write_own_accuracy_csv(
+            common_dir / "own_accuracy.csv", own_accuracy_rows
         )
         if model_distance_rows:
             model_distance_artifacts.write_model_distance_csv(

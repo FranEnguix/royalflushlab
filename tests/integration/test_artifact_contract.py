@@ -306,6 +306,18 @@ def test_message_index_unique_increasing_and_consecutive(run_dir: tuple[str, Pat
     assert indices == list(range(1, len(indices) + 1))
 
 
+def test_every_evaluation_scores_every_agent_on_its_own_data(run_dir: tuple[str, Path]) -> None:
+    _, path = run_dir
+    rows = _read_csv(path / "common" / "own_accuracy.csv")
+    timings = _read_csv(path / "common" / "timings.csv")
+    partition = _read_csv(path / "common" / "data_partition.csv")
+    evaluations = {r["checkpoint_id"] for r in timings if r["record_type"] == "evaluation"}
+    agents = {r["agent_id"] for r in partition if r["partition_scope"] == "agent"}
+    scored = [(r["checkpoint_id"], r["agent_id"]) for r in rows]
+    assert sorted(scored) == sorted((e, a) for e in evaluations for a in agents)
+    assert all(0.0 <= float(r["own_accuracy"]) <= 1.0 for r in rows)
+
+
 def test_confusion_matrices_are_square_and_sum_to_num_samples(run_dir: tuple[str, Path]) -> None:
     import json
 

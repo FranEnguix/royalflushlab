@@ -105,6 +105,13 @@ Per-run files (``run_seed{seed}/common/``)
    ``split`` is ``test``, ``validation`` (an agent's own partition), or, for
    agent-owned models, ``validation_pooled`` (every agent's validation data).
 
+``own_accuracy.csv``
+   Test accuracy on data like each agent's own, at every evaluation. It
+   weights the model's accuracy on each class by the share of that class in
+   the agent's training data. An agent's model has one row, for that agent. A
+   model that all agents share (``server`` or ``centralized``) has one row per
+   agent.
+
 ``model_distance.csv`` (algorithms with one model per agent only)
    One row per evaluation. ``relative_distance`` is the root mean square
    distance of the agents' models to their average, divided by the norm of
